@@ -31,3 +31,14 @@ class PartWorkflowTests(TestCase):
         from core.forms import PartForm
         form = PartForm(instance=self.part)
         self.assertTrue(form.fields["part_number"].disabled)
+
+    def test_search_matches_part_and_drawing_only(self):
+        other = Part.objects.create(part_number="OTHER-001", description="TEST-001")
+        self.location.drawing_refs.create(dwg="DWG-123")
+        self.location.drawing_refs.create(dwg="DWG-123", sht="2")
+        for query in ("test-001", "dwg-123", "123"):
+            response = self.client.get(reverse("home"), {"q": query})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(list(response.context["parts"]), [self.part])
+        response = self.client.get(reverse("home"), {"q": "Synthetic"})
+        self.assertEqual(list(response.context["parts"]), [])

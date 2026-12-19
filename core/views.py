@@ -5,7 +5,7 @@ logger = logging.getLogger(__name__)
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST, require_http_methods
-from django.db.models import Case, When, Value, IntegerField
+from django.db.models import Case, When, Value, IntegerField, Q
 from .models import (
     Part,
     PartInstallation,
@@ -45,7 +45,13 @@ InstallationRequirementFormSet = inlineformset_factory(
 
 def home(request):
     total_parts = Part.objects.count()
+    query = request.GET.get("q", "").strip()[:100]
     parts = Part.objects.sorted_for_planning()
+    if query:
+        parts = parts.filter(
+            Q(part_number__icontains=query) |
+            Q(installations__drawing_refs__dwg__icontains=query)
+        ).distinct()
     selected_part = None
     requirements = []
     installations = []
@@ -65,6 +71,7 @@ def home(request):
             "requirements": requirements,
             "installations": installations,
             "total_parts": total_parts,
+            "query": query,
         },
     )
 

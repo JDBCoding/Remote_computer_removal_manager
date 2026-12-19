@@ -9,7 +9,17 @@
             Aircraft part removals and installation requirements
          </div>
       </div>
+      <form method="get" role="search" class="mb-3">
+         <label for="partSearch" class="form-label">Search Part or Drawing Number</label>
+         <input type="search" name="q" id="partSearch" class="form-control" value="{{ query }}" maxlength="100" placeholder="Enter part or drawing number">
+         <div class="rm-action-row mt-2">
+            <button type="submit" class="btn btn-primary">Search</button>
+            {% if query %}<a href="{% url 'home' %}" class="btn btn-secondary">Clear</a>{% endif %}
+         </div>
+      </form>
       <form method="get" id="homePartControl">
+         {% if query %}<input type="hidden" name="q" value="{{ query }}">{% endif %}
+         {% if query %}<p class="text-muted">{{ parts|length }} matching part{{ parts|length|pluralize }}</p>{% endif %}
          <div class="mb-3">
             <label for="partSelect" class="form-label">
                Select Part
@@ -19,7 +29,7 @@
                   -- Choose a part --
                </option>
                {% for part in parts %}
-               <option value="{{ part.part_number }}">
+               <option value="{{ part.part_number }}" {% if selected_part.pk == part.pk %}selected{% endif %}>
                   {{ part.part_number }} : {{ part.description }}
                </option>
                {% endfor %}
@@ -161,7 +171,7 @@
             Awaiting Part Selection
          </div>
          <div class="rm-empty-subtitle">
-            Select a part from parts control view ireference data.
+            {% if query and not parts %}No matching part or drawing numbers. Try another search.{% else %}Select a part to view its reference data.{% endif %}
          </div>
       </div>
       {% endif %}

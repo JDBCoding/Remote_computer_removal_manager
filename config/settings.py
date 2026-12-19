@@ -12,10 +12,11 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import os
 import sys
+import secrets
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+
 
 if getattr(sys, "frozen", False):
     BASE_DIR = Path(sys.executable).resolve().parent
@@ -23,18 +24,37 @@ else:
     BASE_DIR = Path(__file__).resolve().parent.parent
  
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-75xgs=a5i%57s&)gu^j3c0w-)k9+(yyldl*@8hlf**3@qthwx3"
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-
-ALLOWED_HOSTS = ["*"]
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", BASE_DIR))
+load_dotenv(BASE_DIR / ".env")
+BASE_DIR = Path(os.getenv("RM_DATA_DIR", BASE_DIR)).resolve()
+BASE_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def local_secret():
+    if os.getenv("RM_SECRET_KEY"):
+        return os.environ["RM_SECRET_KEY"]
+    path = BASE_DIR / ".rm-secret"
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        key = path.read_text().strip()
+        if len(key) < 50:
+            raise RuntimeError("Invalid .rm-secret, check the shop configuration")
+        return key
+    with os.fdopen(fd, "w") as stream:
+        key = secrets.token_urlsafe(64)
+        stream.write(key)
+        return key
+
+
+SECRET_KEY = local_secret()
+DEBUG = os.getenv("RM_DEBUG") == "1" and not getattr(sys, "frozen", False)
+ALLOWED_HOSTS = [host.strip() for host in os.getenv(
+    "RM_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]"
+).split(",") if host.strip() and host.strip() != "*"]
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "login"
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.getenv("RM_HTTPS") == "1"
 # Application definition
 
 INSTALLED_APPS = [
@@ -64,7 +84,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "core" / "templates"],
+        "DIRS": [RESOURCE_DIR / "core" / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -86,6 +106,7 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        "OPTIONS": {"timeout": 15, "transaction_mode": "IMMEDIATE"},
     }
 }
 
@@ -124,9 +145,13 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = "static/"
-STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+STATIC_URL = "/static/"
+STATIC_ROOT = RESOURCE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+WHITENOISE_USE_FINDERS = not getattr(sys, "frozen", False)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -147,11 +172,3 @@ LOGGING = {
         },
     },
 }
-
-
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = "smtp.office365.com"
-EMAIL_PORT = 587
-EMAIL_USE_TLS = True
-EMAIL_HOST_USER = "jesse.d.brown3@boeing.com"
-DEFAULT_FROM_EMAIL = EMAIL_HOST_USER

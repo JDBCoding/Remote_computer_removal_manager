@@ -23,6 +23,8 @@ jobs:
           sparse-checkout: |
             /core/
             /tests/browser_smoke.py
+            /tests/packaged_smoke.py
+            /HOST-SETUP.md
             /config/
             /manage.py
             /requirements.txt
@@ -56,6 +58,12 @@ jobs:
         run: python -m PyInstaller --noconfirm RemovalManager.spec
       - if: runner.os == 'Windows'
         run: ./dist/RemovalManager/RemovalManager.exe --check
+      - if: runner.os == 'Windows'
+        name: Exercise packaged server and startup backup
+        run: python tests/packaged_smoke.py
+      - if: runner.os == 'Windows'
+        name: Include host setup guide
+        run: Copy-Item HOST-SETUP.md dist/RemovalManager/HOST-SETUP.md
       - if: runner.os == 'Windows'
         name: Upload validated Windows test package
         uses: actions/upload-artifact@v4

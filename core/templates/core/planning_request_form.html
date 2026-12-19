@@ -28,7 +28,7 @@
          </div>
          <p class="text-muted">
 
-            Select the parts and enter their operation numbers. Installation requirements apply to every location.
+            Select the parts and enter their operation numbers. Installation requirements apply to every location. For a part used in multiple operations, separate operation numbers with commas.
          </p>
          <div class="rm-requirements-formset">
 
@@ -45,8 +45,8 @@
                      <label for="part_{{ forloop.counter }}">Include {{ part.part_number }}</label>
                   </div>
                   <div class="rm-field">
-                     <label for="op_{{ forloop.counter }}">Operation Number</label>
-                     <input type="text" name="op_{{ part.pk }}" id="op_{{ forloop.counter }}" maxlength="10" class="form-control">
+                     <label for="op_{{ forloop.counter }}">Operation Number(s)</label>
+                     <input type="text" name="op_{{ part.pk }}" id="op_{{ forloop.counter }}" maxlength="549" class="form-control" placeholder="e.g. 010 or 010, 020">
                   </div>
                   <div class="mt-2">
                      <strong>Installation Requirements</strong>

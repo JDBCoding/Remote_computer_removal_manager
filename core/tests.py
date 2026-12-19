@@ -78,3 +78,14 @@ class PartWorkflowTests(TestCase):
         self.assertEqual(message.count("TORQUE"), 1)
         self.assertNotIn("SYNTHETIC-STA", message)
         self.assertNotIn("SYNTHETIC-DWG", message)
+
+    def test_planning_same_part_multiple_operations(self):
+        InstallationRequirement.objects.create(part=self.part, requirement_type="SEAL")
+        response = self.client.post(reverse("planning_request_create"), {
+            "parts": [self.part.pk], "op_" + self.part.pk: "010, 020",
+        })
+        self.assertEqual(response.status_code, 200)
+        message = response.context["planning_message"]
+        self.assertIn("OP: 010", message)
+        self.assertIn("OP: 020", message)
+        self.assertEqual(message.count("SEAL"), 2)

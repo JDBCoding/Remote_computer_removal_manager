@@ -18,6 +18,11 @@ def main():
     location = part.ensure_default_installation()
     location.drawing_refs.create(dwg="BROWSER-DWG")
     InstallationRequirement.objects.create(part=part, requirement_type="TORQUE", note="Synthetic note")
+    from django.db import connection
+    with connection.cursor() as cursor:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        assert cursor.fetchone()[0].lower() == "wal"
+    connection.close()
     base = "http://127.0.0.1:8765"
     server = subprocess.Popen([sys.executable, "manage.py", "runserver", "127.0.0.1:8765", "--noreload"])
     try:
@@ -29,6 +34,30 @@ def main():
                 time.sleep(.2)
         else:
             raise RuntimeError("Server failed to start")
+        # Exercise three simultaneous clients against the same local database.
+        from concurrent.futures import ThreadPoolExecutor
+        from urllib.request import build_opener, HTTPCookieProcessor, Request
+        from urllib.parse import urlencode
+        from http.cookiejar import CookieJar
+        import threading
+        barrier = threading.Barrier(3)
+        def concurrent_client(index):
+            cookies = CookieJar()
+            client = build_opener(HTTPCookieProcessor(cookies))
+            url = base + "/edit/BROWSER-001/add-location/"
+            with client.open(url, timeout=10) as response:
+                assert response.status == 200
+            token = next(cookie.value for cookie in cookies if cookie.name == "csrftoken")
+            payload = urlencode({"csrfmiddlewaretoken": token, "sta": str(300 + index),
+                "drawings-TOTAL_FORMS": "1", "drawings-INITIAL_FORMS": "0",
+                "drawings-0-dwg": "CONCURRENT-" + str(index)}).encode()
+            barrier.wait(timeout=10)
+            with client.open(Request(url, data=payload, headers={"Referer": url}), timeout=20) as response:
+                assert response.status == 200
+                assert "CONCURRENT-" + str(index) in response.read().decode()
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            list(pool.map(concurrent_client, range(3)))
+        assert part.installations.filter(sta__in=["300", "301", "302"]).count() == 3
         with sync_playwright() as p:
             browser = p.chromium.launch()
             context = browser.new_context(viewport={"width": 1440, "height": 900}, permissions=["clipboard-read", "clipboard-write"])

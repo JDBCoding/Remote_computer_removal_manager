@@ -188,3 +188,40 @@ class UpdateCheckTests(TestCase):
         with patch.dict("os.environ", {"RM_UPDATE_CHECK": "0"}), patch("core.updates.urlopen") as network:
             self.assertEqual(check_release(), {"state": "disabled"})
             network.assert_not_called()
+
+
+class NotificationTests(TestCase):
+    def setUp(self):
+        from django.utils import timezone
+        self.part = Part.objects.create(part_number="MAIL-001", description="Synthetic", deletion_reason="Private synthetic reason", deletion_flagged_at=timezone.now())
+
+    def test_notification_marks_success_and_does_not_resend(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from django.core.mail import get_connection
+        from core.notifications import deliver_pending
+        backend = get_connection("django.core.mail.backends.locmem.EmailBackend")
+        with patch.dict("os.environ", {"RM_SMTP_HOST": "invalid.example", "RM_SMTP_FROM": "sender@example.invalid", "RM_REVIEW_EMAIL": "review@example.invalid"}), patch("core.notifications.get_connection", return_value=backend):
+            deliver_pending()
+            deliver_pending()
+        self.part.refresh_from_db()
+        self.assertIsNotNone(self.part.deletion_notified_at)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotIn(self.part.pk, mail.outbox[0].body)
+        self.assertNotIn(self.part.deletion_reason, mail.outbox[0].body)
+
+    def test_failed_delivery_remains_pending(self):
+        from unittest.mock import patch
+        from core.notifications import deliver_pending
+        with patch.dict("os.environ", {"RM_SMTP_HOST": "invalid.example", "RM_SMTP_FROM": "sender@example.invalid", "RM_REVIEW_EMAIL": "review@example.invalid"}), patch("core.notifications.get_connection", side_effect=OSError("Synthetic failure")):
+            with self.assertRaises(OSError):
+                deliver_pending()
+        self.part.refresh_from_db()
+        self.assertIsNone(self.part.deletion_notified_at)
+
+    def test_unconfigured_delivery_never_connects(self):
+        from unittest.mock import patch
+        from core.notifications import deliver_pending
+        with patch.dict("os.environ", {"RM_SMTP_HOST": "", "RM_SMTP_FROM": "", "RM_REVIEW_EMAIL": ""}), patch("core.notifications.get_connection") as connection:
+            deliver_pending()
+            connection.assert_not_called()

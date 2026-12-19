@@ -276,22 +276,20 @@ def flag_part(request, pk):
 
 
 
+@transaction.atomic
 def add_requirement(request, pk):
     part = get_object_or_404(Part, pk=pk)
 
     if request.method == "POST":
         formset = InstallationRequirementFormSet(
-            request.POST, queryset=InstallationRequirement.objects.filter(part=part)
+            request.POST, instance=part, queryset=InstallationRequirement.objects.filter(part=part)
         )
         if formset.is_valid():
-            requirements = formset.save(commit=False)
-            for requirement in requirements:
-                requirement.part = part  # Associate the requirement with the part
-                requirement.save()
+            formset.save()
             return redirect("home")  # Redirect to home or another appropriate page
     else:
         formset = InstallationRequirementFormSet(
-            queryset=InstallationRequirement.objects.filter(part=part)
+            instance=part, queryset=InstallationRequirement.objects.filter(part=part)
         )
 
     return render(

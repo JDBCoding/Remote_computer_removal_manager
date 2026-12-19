@@ -107,3 +107,23 @@ class PartWorkflowTests(TestCase):
         self.assertEqual(self.part.deletion_flagged_at, stamp)
         self.assertEqual(self.part.deletion_reason, "Synthetic review")
         self.assertIsNone(self.part.deletion_notified_at)
+
+    def test_numeric_part_requirements_route(self):
+        part = Part.objects.create(part_number="12345", description="Synthetic numeric")
+        response = self.client.get(reverse("edit_requirements", args=[part.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["part"], part)
+
+    def test_anonymous_cannot_delete_part_in_admin(self):
+        response = self.client.post(reverse("admin:core_part_delete", args=[self.part.pk]), {"post": "yes"})
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(Part.objects.filter(pk=self.part.pk).exists())
+
+    def test_update_page_requires_superuser(self):
+        self.assertEqual(self.client.get(reverse("software_updates")).status_code, 403)
+
+    def test_flag_requires_reason(self):
+        response = self.client.post(reverse("flag_part", args=[self.part.pk]), {"reason": " "})
+        self.assertEqual(response.status_code, 400)
+        self.part.refresh_from_db()
+        self.assertIsNone(self.part.deletion_flagged_at)

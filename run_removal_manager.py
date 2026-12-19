@@ -17,11 +17,16 @@ def backup(path):
     folder.mkdir(exist_ok=True)
     target = folder / datetime.now(timezone.utc).strftime("shop-%Y%m%dT%H%M%S%fZ.sqlite3")
     from contextlib import closing
-    with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source:
-        with closing(sqlite3.connect(target)) as dest:
-            source.backup(dest)
-            if dest.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                raise RuntimeError("Backup validation failed")
+    temporary = target.with_suffix(".partial")
+    try:
+        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source:
+            with closing(sqlite3.connect(temporary)) as dest:
+                source.backup(dest)
+                if dest.execute("PRAGMA quick_check").fetchone() != ("ok",):
+                    raise RuntimeError("Backup validation failed")
+        temporary.replace(target)
+    finally:
+        temporary.unlink(missing_ok=True)
     print("Backup saved", target)
     return target
 

@@ -30,7 +30,7 @@
                </option>
                {% for part in parts %}
                <option value="{{ part.part_number }}" {% if selected_part.pk == part.pk %}selected{% endif %}>
-                  {{ part.part_number }} : {{ part.description }}
+                  {{ part.part_number }} : {{ part.description }}{% if part.deletion_flagged_at %} [Review pending]{% endif %}
                </option>
                {% endfor %}
             </select>
@@ -117,8 +117,8 @@
                         <div>Drawing</div>
                         <div>
                            {% if ref.dwg %}
-                           <a href="https://wsso-support.web.boeing.com:2016/redirect.html?URL=https://redars.web.boeing.com/redars/services/DisplayPSEDocUnitList?documentNumber={{ ref.dwg }}"
-                              target="_blank" class="link-tag">
+                           <a href="https://wsso-support.web.boeing.com:2016/redirect.html?URL=https://redars.web.boeing.com/redars/services/DisplayPSEDocUnitList?documentNumber={{ ref.dwg|urlencode }}"
+                              target="_blank" rel="noopener noreferrer" class="link-tag">
                               {{ ref.dwg }}
                            </a>
                            {% else %}

@@ -1,5 +1,6 @@
 {% extends "core/base.html" %}
 {% block content %}
+<section class="rm-form-panel">
 <h1>Software Updates</h1>
 <p>Installed version: {{ version }}</p>
 {% if status.state == "available" %}
@@ -12,4 +13,5 @@
 {% elif status.state == "unavailable" %}<p>Release check unavailable. Removal Manager continues to work normally.</p>
 {% else %}<p>Release check pending. Refresh this page shortly.</p>{% endif %}
 <a href="{% url 'home' %}" class="btn btn-secondary">Return to Parts</a>
+</section>
 {% endblock %}

@@ -1,46 +1,35 @@
 {% load static %}
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
   <meta charset="UTF-8">
-  <title>Removals Manager</title>
+  <title>Removal Manager | Manufacturing Reference</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Bootstrap CSS - helper only -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <!-- Select2 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
-  <!-- Industrial Theme -->
+  <link rel="stylesheet" href="{% static 'core/workstation.css' %}">
   <link rel="stylesheet" href="{% static 'core/industrial.css' %}">
 </head>
-
 <body class="rm-body">
-  <nav class="rm-navbar">
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <nav class="rm-navbar" aria-label="Main navigation">
     <div class="rm-navbar-inner">
-      <a class="rm-brand" href="{% url 'home' %}">REMOVAL MANAGER</a>
+      <a class="rm-brand" href="{% url 'home' %}">REMOVAL MANAGER <span class="rm-brand-caption">Manufacturing reference</span></a>
       <div class="rm-nav-links">
-        <a href="{% url 'planning_request_create' %}">Create Planning Request</a>
-        <a href="{% url 'how_to_use' %}">How To Use</a>
+        <a href="{% url 'home' %}">Parts Control</a>
+        <a href="{% url 'planning_request_create' %}">Planning Requests</a>
+        <a href="{% url 'how_to_use' %}">Help</a>
         {% if request.user.is_superuser %}<a href="{% url 'software_updates' %}">Software Updates</a>{% endif %}
+        <a href="{% url 'admin:index' %}">Admin</a>
       </div>
     </div>
   </nav>
   <div class="reference-banner">
-    <strong>REFERENCE ONLY:</strong>
-    Part data must be validated against approved source documents.
-    This application is a resource tool only.
+    <strong>REFERENCE ONLY</strong> — Validate part data against approved source documents.
   </div>
-
-  <main class="rm-app-shell">
+  <main class="rm-app-shell" id="main-content">
+    {% for message in messages %}<div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-info{% endif %}" role="status">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
   </main>
-  <!-- Bootstrap JS -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-  <!-- jQuery required for Select2 -->
-  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-  <!-- Select2 JS -->
-  <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+  <footer class="rm-footer">REMOVAL MANAGER · MANUFACTURING REFERENCE TOOL</footer>
   {% block extra_js %}{% endblock %}
 </body>
-
 </html>

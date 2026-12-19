@@ -332,144 +332,43 @@ def requirement_edit(request, pk):
 
 
 def planning_request_create(request):
-
-    parts = Part.objects.sorted_for_planning().prefetch_related(
-        "installations",
-        "installations__drawing_refs",
-        "requirements",
-    )
-
+    parts = Part.objects.sorted_for_planning().prefetch_related("requirements")
     if request.method == "POST":
-
-        job_number = (request.POST.get("job_number") or "").strip()
-
-        notes = (request.POST.get("notes") or "").strip()
-
-        selected_installation_ids = request.POST.getlist("installations")
-        if not selected_installation_ids or len(set(selected_installation_ids)) != len(selected_installation_ids):
-            return HttpResponseBadRequest("Select at least one location, each only once.")
+        job_number = request.POST.get("job_number", "").strip()
+        notes = request.POST.get("notes", "").strip()
+        selected = request.POST.getlist("parts")
+        if not selected or len(set(selected)) != len(selected):
+            return HttpResponseBadRequest("Select at least one part, each only once.")
         if len(job_number) > 10:
             return HttpResponseBadRequest("Job number exceeds 10 characters.")
-        for key in selected_installation_ids:
-            if not key.isascii() or not key.isdigit() or len(key) > 18:
-                return HttpResponseBadRequest("Invalid location.")
-            op = request.POST.get(f"op_{key}", "").strip()
-            if not op or len(op) > 10:
-                return HttpResponseBadRequest("Enter an operation of up to 10 characters for every location.")
-
-        installations = (
-            PartInstallation.objects.filter(id__in=selected_installation_ids)
-            .select_related("part")
-            .prefetch_related(
-                "drawing_refs",
-                "part__requirements",
-            )
-        )
-
-        installations_by_id = {
-            str(installation.id): installation for installation in installations
-        }
-
-        ordered_installations = [
-            installations_by_id[installation_id]
-            for installation_id in selected_installation_ids
-            if installation_id in installations_by_id
-        ]
-
-        if len(ordered_installations) != len(selected_installation_ids):
-            return HttpResponseBadRequest('A selected location is no longer available.')
-        planning_message_lines = []
-
+        by_number = {part.pk: part for part in parts.filter(pk__in=selected)}
+        if len(by_number) != len(selected):
+            return HttpResponseBadRequest("A selected part is no longer available.")
+        lines = []
         if job_number:
-
-            planning_message_lines.append(f"Job Number: {job_number}")
-
+            lines.append(f"Job Number: {job_number}")
         if notes:
-
-            planning_message_lines.append(f"Notes: {notes}")
-
-        if job_number or notes:
-
-            planning_message_lines.append("")
-
-        for installation in ordered_installations:
-
-            part = installation.part
-
-            op = (request.POST.get(f"op_{installation.id}") or "").strip()
-
-            planning_message_lines.append(f"OP: {op}")
-
-            planning_message_lines.append(f"Part: {part.part_number}")
-
-            if installation.name and installation.name != "DEFAULT":
-
-                planning_message_lines.append(f"Location: {installation.name}")
-
-            planning_message_lines.append(
-                f"STA: {installation.sta} | BL: {installation.bl} | WL: {installation.wl}"
-            )
-
-            drawing_refs = installation.drawing_refs.all()
-
-            if drawing_refs:
-
-                planning_message_lines.append("Reference DWGs:")
-
-                for ref in drawing_refs:
-
-                    planning_message_lines.append(
-                        f"- DWG: {ref.dwg} | SHT: {ref.sht} | REV: {ref.rev}"
-                    )
-
-            else:
-
-                planning_message_lines.append("Reference DWGs: None listed")
-
-            planning_message_lines.append(
-                "Planning please add the following data collect/s:"
-            )
-
-            requirements = part.requirements.all()
-
-            if requirements.exists():
-
-                for req in requirements:
-
-                    line = f"- {req.requirement_type}"
-
-                    if req.note:
-
-                        line += f" - {req.note}"
-
-                    planning_message_lines.append(line)
-
-            else:
-
-                planning_message_lines.append("- (No requirements listed)")
-
-            planning_message_lines.append("")
-
-        planning_message = "\n".join(planning_message_lines).strip()
-
-        email_subject = f"Planning Request - Job {job_number}".strip()
-
-        return render(
-            request,
-            "core/planning_message_result.html",
-            {
-                "planning_message": planning_message,
-                "email_subject": email_subject,
-            },
-        )
-
-    return render(
-        request,
-        "core/planning_request_form.html",
-        {
-            "parts": parts,
-        },
-    )
+            lines.append(f"Notes: {notes}")
+        if lines:
+            lines.append("")
+        for number in selected:
+            part = by_number[number]
+            op = request.POST.get(f"op_{number}", "").strip()
+            if not op or len(op) > 10:
+                return HttpResponseBadRequest("Enter an operation of up to 10 characters for every selected part.")
+            lines.extend([f"OP: {op}", f"Part: {number}",
+                          "Planning please add the following data collect/s:"])
+            requirements = list(part.requirements.all())
+            for req in requirements:
+                lines.append(f"- {req.requirement_type}" + (f" - {req.note}" if req.note else ""))
+            if not requirements:
+                lines.append("- (No requirements listed)")
+            lines.append("")
+        return render(request, "core/planning_message_result.html", {
+            "planning_message": "\n".join(lines).strip(),
+            "email_subject": f"Planning Request - Job {job_number}".strip(),
+        })
+    return render(request, "core/planning_request_form.html", {"parts": parts})
 
 
 def planning_request_detail(request, pk):

@@ -24,11 +24,11 @@
       <section class="rm-form-panel">
          <div class="rm-panel-title">
 
-            Select Parts / Install Locations
+            Select Parts
          </div>
          <p class="text-muted">
 
-            Select the install location or locations planning should address.
+            Select the parts and enter their operation numbers. Installation requirements apply to every location.
          </p>
          <div class="rm-requirements-formset">
 
@@ -39,86 +39,22 @@
                   {{ part.part_number }} - {{ part.description }}
                </h5>
 
-               {% for installation in part.installations.all %}
                <div class="rm-planning-location-card">
                   <div class="rm-planning-check-row">
-                     <input class="form-check-input" type="checkbox" name="installations" value="{{ installation.id }}"
-                        id="installation_{{ installation.id }}">
-                     <label class="form-check-label" for="installation_{{ installation.id }}">
-                        <strong>{{ part.part_number }}</strong>
-
-                        {% if part.installations.all|length > 1 %}
-
-                        -
-
-                        {% if installation.name and installation.name != "DEFAULT" %}
-
-                        {{ installation.name }}
-
-                        {% else %}
-
-                        Location {{ forloop.counter }}
-
-                        {% endif %}
-
-                        {% endif %}
-
-                        {% if installation.sta or installation.bl or installation.wl %}
-
-                        | STA {{ installation.sta }}
-
-                        | BL {{ installation.bl }}
-
-                        | WL {{ installation.wl }}
-
-                        {% endif %}
-                     </label>
+                     <input class="form-check-input" type="checkbox" name="parts" value="{{ part.pk }}" id="part_{{ forloop.counter }}">
+                     <label for="part_{{ forloop.counter }}">Include {{ part.part_number }}</label>
                   </div>
-                  <div class="rm-form-grid rm-form-grid-2">
-                     <div class="rm-field">
-                        <label for="op_{{ installation.id }}">
-
-                           Operation Number
-                        </label>
-                        <input type="text" name="op_{{ installation.id }}" id="op_{{ installation.id }}"
-                           class="form-control">
-                     </div>
-                     <div class="rm-field">
-                        <label>
-
-                           Reference DWGs
-                        </label>
-                        <div class="form-control" style="height:auto; min-height:38px;">
-
-                           {% for ref in installation.drawing_refs.all %}
-                           <div>
-
-                              DWG {{ ref.dwg }}
-
-                              | SHT {{ ref.sht }}
-
-                              | REV {{ ref.rev }}
-                           </div>
-
-                           {% empty %}
-                           <div class="text-muted">
-
-                              No DWG refs listed.
-                           </div>
-
-                           {% endfor %}
-                        </div>
-                     </div>
+                  <div class="rm-field">
+                     <label for="op_{{ forloop.counter }}">Operation Number</label>
+                     <input type="text" name="op_{{ part.pk }}" id="op_{{ forloop.counter }}" maxlength="10" class="form-control">
+                  </div>
+                  <div class="mt-2">
+                     <strong>Installation Requirements</strong>
+                     {% for req in part.requirements.all %}
+                     <div>{{ req.requirement_type }}{% if req.note %} — {{ req.note }}{% endif %}</div>
+                     {% empty %}<div class="text-muted">No requirements listed.</div>{% endfor %}
                   </div>
                </div>
-
-               {% empty %}
-               <div class="alert alert-warning">
-
-                  No install location found for this part.
-               </div>
-
-               {% endfor %}
             </div>
 
             {% empty %}

@@ -62,3 +62,19 @@ class PartWorkflowTests(TestCase):
         self.assertRedirects(response, reverse("home") + "?part_number=TEST-001")
         self.assertEqual(Part.objects.count(), 1)
         self.assertEqual(self.part.installations.count(), 1)
+
+    def test_planning_uses_part_requirements_not_locations(self):
+        self.location.sta = "SYNTHETIC-STA"
+        self.location.save()
+        self.location.drawing_refs.create(dwg="SYNTHETIC-DWG")
+        self.part.installations.create(name="SECOND")
+        InstallationRequirement.objects.create(part=self.part, requirement_type="TORQUE", note="Synthetic note")
+        response = self.client.post(reverse("planning_request_create"), {
+            "parts": [self.part.pk], "op_" + self.part.pk: "010", "job_number": "TEST",
+        })
+        self.assertEqual(response.status_code, 200)
+        message = response.context["planning_message"]
+        self.assertIn("OP: 010", message)
+        self.assertEqual(message.count("TORQUE"), 1)
+        self.assertNotIn("SYNTHETIC-STA", message)
+        self.assertNotIn("SYNTHETIC-DWG", message)

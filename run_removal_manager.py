@@ -141,6 +141,8 @@ def main():
     from core.notifications import notification_worker
     mail_worker = threading.Thread(target=notification_worker, args=(stop,), daemon=True)
     mail_worker.start()
+    from core.updates import startup_check
+    threading.Thread(target=startup_check, daemon=True).start()
     url = f"http://{local}:{port}/"
     print("Serving", url, "Allowed hosts", settings.ALLOWED_HOSTS, flush=True)
     if not args.no_browser:

@@ -21,6 +21,7 @@
       <div class="rm-nav-links">
         <a href="{% url 'planning_request_create' %}">Create Planning Request</a>
         <a href="{% url 'how_to_use' %}">How To Use</a>
+        {% if request.user.is_superuser %}<a href="{% url 'software_updates' %}">Software Updates</a>{% endif %}
       </div>
     </div>
   </nav>

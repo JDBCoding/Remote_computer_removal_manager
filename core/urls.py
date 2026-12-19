@@ -1,8 +1,9 @@
 from django.urls import path
-from . import views
+from . import views, updates
 
 
 urlpatterns = [
+    path('software-updates/', updates.update_status, name='software_updates'),
     path('', views.home, name='home'),
     path("how-to-use/", views.how_to_use, name="how_to_use"),
     path("part/<str:pk>/flag/", views.flag_part, name="flag_part"),

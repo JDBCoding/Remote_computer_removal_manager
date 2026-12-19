@@ -1,0 +1,15 @@
+{% extends "core/base.html" %}
+{% block content %}
+<h1>Software Updates</h1>
+<p>Installed version: {{ version }}</p>
+{% if status.state == "available" %}
+<div class="alert alert-info">New published release: {{ status.version }}</div>
+<h2>Release notes</h2><div style="white-space:pre-wrap">{{ status.notes }}</div>
+<p>Review the release and obtain the approved Windows package. Stop the host server and back up the database before installation.</p>
+<a class="btn btn-primary" href="{{ release_page }}" rel="noopener noreferrer">Review Release</a>
+{% elif status.state == "current" %}<p>You're running the latest published stable version.</p>
+{% elif status.state == "disabled" %}<p>Online checks are disabled. Enable them only on an approved network.</p>
+{% elif status.state == "unavailable" %}<p>Release check unavailable. Removal Manager continues to work normally.</p>
+{% else %}<p>Release check pending. Refresh this page shortly.</p>{% endif %}
+<a href="{% url 'home' %}" class="btn btn-secondary">Return to Parts</a>
+{% endblock %}

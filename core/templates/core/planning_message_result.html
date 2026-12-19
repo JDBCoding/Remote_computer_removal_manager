@@ -13,8 +13,10 @@
      <section class="rm-result-panel">
           <div class="rm-panel-title">Generated Message</div>
           <pre
-               class="rm-planning-message">{% if planning_message %}{{ planning_message }}{% else %}{{ message }}{% endif %}</pre>
+               id="planning-message" class="rm-planning-message">{% if planning_message %}{{ planning_message }}{% else %}{{ message }}{% endif %}</pre>
           <div class="rm-form-actions">
+               <button type="button" id="copy-planning" class="btn btn-primary">Copy Message</button>
+               <span id="copy-status" role="status"></span>
                <a class="btn btn-secondary" href="{% url 'planning_request_create' %}">
                     Create Another
                </a>
@@ -28,4 +30,29 @@
           </div>
      </section>
 </section>
+<script>
+document.getElementById("copy-planning").addEventListener("click", async function () {
+    const message = document.getElementById("planning-message");
+    const status = document.getElementById("copy-status");
+    try {
+        if (!navigator.clipboard || !window.isSecureContext) throw new Error("Clipboard unavailable");
+        await navigator.clipboard.writeText(message.textContent);
+        status.textContent = "Copied.";
+    } catch (error) {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(message);
+        selection.removeAllRanges();
+        selection.addRange(range);
+        try {
+            if (document.execCommand("copy")) {
+                selection.removeAllRanges();
+                status.textContent = "Copied.";
+                return;
+            }
+        } catch (error) {}
+        status.textContent = "Message selected. Press Ctrl+C to copy.";
+    }
+});
+</script>
 {% endblock %}

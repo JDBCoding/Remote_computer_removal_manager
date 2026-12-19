@@ -92,14 +92,12 @@
             {% for installation in installations %}
             <div class="card mt-3">
                <div class="card-body">
-                  {% if installations|length > 1 %}
                   <h4 class="rm-page-title">
-                     Install Location {{ forloop.counter }}
+                     Installation Location{% if installations|length > 1 %} {{ forloop.counter }}{% endif %}
                      {% if installation.name and installation.name != "DEFAULT" %}
                      : {{ installation.name }}
                      {% endif %}
                   </h4>
-                  {% endif %}
                   <div class="spec-grid">
                      <div>STA</div>
                      <div>{{ installation.sta }}</div>

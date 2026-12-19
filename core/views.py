@@ -1,4 +1,5 @@
 import logging
+from django.db import transaction
 
 logger = logging.getLogger(__name__)
 from django.shortcuts import render, redirect, get_object_or_404
@@ -72,6 +73,7 @@ def how_to_use(request):
     return render(request, "core/how_to_use.html")
 
 
+@transaction.atomic
 def add_part(request):
     if request.method == "POST":
         submitted_part_number = request.POST.get("part_number", "").strip().upper()
@@ -91,8 +93,16 @@ def add_part(request):
         part_form = PartForm(request.POST)
         formsset = InstallationRequirementFormSet(request.POST, prefix="form")
         if part_form.is_valid() and formsset.is_valid():
+            try:
+                location_count = int(request.POST.get('location_count', '1') or '1')
+                if not 1 <= location_count <= 100:
+                    raise ValueError
+                drawing_counts = [int(request.POST.get(f'location_{i}_dwg_count', '1') or '1') for i in range(location_count)]
+                if any(not 0 <= count <= 100 for count in drawing_counts):
+                    raise ValueError
+            except ValueError:
+                return HttpResponseBadRequest('Invalid location or drawing count.')
             part = part_form.save()
-            location_count = int(request.POST.get("location_count", "1") or "1")
             default_installation = part.ensure_default_installation()
             for location_index in range(location_count):
                 location_name = request.POST.get(
@@ -119,9 +129,7 @@ def add_part(request):
                         wl=wl,
                         notes=notes,
                     )
-                dwg_count = int(
-                    request.POST.get(f"location_{location_index}_dwg_count", "1") or "1"
-                )
+                dwg_count = drawing_counts[location_index]
                 for dwg_index in range(dwg_count):
                     dwg = request.POST.get(
                         f"location_{location_index}_dwg_{dwg_index}", ""
@@ -167,6 +175,7 @@ def add_part(request):
     )
 
 
+@transaction.atomic
 def edit_part(request, pk):
     part = get_object_or_404(Part, pk=pk)
     if request.method == "POST":
@@ -239,6 +248,8 @@ def edit_part(request, pk):
     )
 
 
+@require_POST
+@transaction.atomic
 def add_install_location(request, pk):
    part = get_object_or_404(Part, pk=pk)
    location_count = part.installations.count() + 1
@@ -299,22 +310,12 @@ def add_requirement(request, pk):
 
 def edit_requirements(request, part_number):
     part = get_object_or_404(Part, pk=part_number)
-    delete_param = request.GET.get("delete")
-    logger.info("🧪 Raw delete param:", delete_param)
-    if delete_param:
-        req_id = int(delete_param)
-        logger.info(
-            f"🔥 DELETE TRIGGERED: req_id=%s, part=%s", req_id, part.part_number
-        )
-        match = InstallationRequirement.objects.filter(id=req_id, part=part)
-        logger.info(f"🔍 Matching objects: %s", match.count())
-        for obj in match:
-            logger.info(
-                "Found requirement: %s | notes=%s", obj.requirement_type, obj.note
-            )
-        deleted, _ = match.delete()
-        logger.info("Deleted count: %s", deleted)
-        return redirect("edit_requirements", part_number=part.part_number)
+    if request.method == "POST" and "delete" in request.POST:
+        req_id = request.POST.get("delete", "")
+        if not req_id.isascii() or not req_id.isdigit() or len(req_id) > 18:
+            return HttpResponseBadRequest("Invalid requirement.")
+        get_object_or_404(InstallationRequirement, pk=req_id, part=part).delete()
+        return redirect("edit_requirements", part_number=part.pk)
     if request.method == "POST":
         form = InstallationRequirementCreateForm(request.POST)
         if form.is_valid():
@@ -367,6 +368,16 @@ def planning_request_create(request):
         notes = (request.POST.get("notes") or "").strip()
 
         selected_installation_ids = request.POST.getlist("installations")
+        if not selected_installation_ids or len(set(selected_installation_ids)) != len(selected_installation_ids):
+            return HttpResponseBadRequest("Select at least one location, each only once.")
+        if len(job_number) > 10:
+            return HttpResponseBadRequest("Job number exceeds 10 characters.")
+        for key in selected_installation_ids:
+            if not key.isascii() or not key.isdigit() or len(key) > 18:
+                return HttpResponseBadRequest("Invalid location.")
+            op = request.POST.get(f"op_{key}", "").strip()
+            if not op or len(op) > 10:
+                return HttpResponseBadRequest("Enter an operation of up to 10 characters for every location.")
 
         installations = (
             PartInstallation.objects.filter(id__in=selected_installation_ids)
@@ -387,6 +398,8 @@ def planning_request_create(request):
             if installation_id in installations_by_id
         ]
 
+        if len(ordered_installations) != len(selected_installation_ids):
+            return HttpResponseBadRequest('A selected location is no longer available.')
         planning_message_lines = []
 
         if job_number:

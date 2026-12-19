@@ -55,6 +55,14 @@ class Part(models.Model):
    part_number = models.CharField(max_length=15, primary_key=True)
    description = models.TextField(max_length=60, blank=False)
    notes = models.TextField(blank=True)
+   def ensure_default_installation(self):
+       existing = self.installations.order_by('pk').first()
+       return existing if existing else self.installations.create(name='DEFAULT')
+
+   @property
+   def search_drawings(self):
+       return ' '.join(ref.dwg for location in self.installations.all() for ref in location.drawing_refs.all())
+
    def __str__(self):
        return self.part_number
    def save(self, *args, **kwargs):

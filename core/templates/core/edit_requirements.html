@@ -43,12 +43,10 @@
 
                               Edit
                          </a>
-                         <a class="btn btn-danger btn-sm"
-                              href="{% url 'edit_requirements' part.part_number %}?delete={{ req.id }}"
-                              onclick="return confirm('Delete this requirement?');">
-
-                              Delete
-                         </a>
+                         <form method="post" action="{% url 'edit_requirements' part.part_number %}" onsubmit="return confirm('Delete this requirement?');">
+                              {% csrf_token %}
+                              <button class="btn btn-danger btn-sm" name="delete" value="{{ req.id }}" type="submit">Delete</button>
+                         </form>
                     </div>
                </div>
 

@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 import sys
 import secrets
+import socket
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -52,8 +53,15 @@ DEBUG = os.getenv("RM_DEBUG") == "1" and not getattr(sys, "frozen", False)
 ALLOWED_HOSTS = [host.strip() for host in os.getenv(
     "RM_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]"
 ).split(",") if host.strip() and host.strip() != "*"]
+if not os.getenv("RM_ALLOWED_HOSTS"):
+    ALLOWED_HOSTS.append(socket.gethostname().lower())
+    try:
+        ALLOWED_HOSTS.extend(socket.gethostbyname_ex(socket.gethostname())[2])
+    except OSError:
+        pass
+ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS))
 LOGIN_REDIRECT_URL = "home"
-LOGOUT_REDIRECT_URL = "login"
+LOGOUT_REDIRECT_URL = "home"
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.getenv("RM_HTTPS") == "1"
 # Application definition
 

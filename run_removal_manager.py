@@ -7,6 +7,8 @@ from pathlib import Path
 import sqlite3
 from datetime import datetime, timezone
 import threading
+import re
+from datetime import timedelta
 import webbrowser
 
 
@@ -22,6 +24,30 @@ def backup(path):
                 raise RuntimeError("Backup validation failed")
     print("Backup saved", target)
     return target
+
+
+def prune_backups(path):
+    """Keep hourly snapshots for 24 hours, then one per UTC day for 30 days."""
+    now = datetime.now(timezone.utc)
+    days = set()
+    for item in sorted((path.parent / "backups").glob("shop-*.sqlite3"), reverse=True):
+        if not re.fullmatch(r"shop-\d{8}T\d{12}Z\.sqlite3", item.name):
+            continue
+        stamp = datetime.strptime(item.stem[5:], "%Y%m%dT%H%M%S%fZ").replace(tzinfo=timezone.utc)
+        age = now - stamp
+        if age > timedelta(days=30) or (age > timedelta(days=1) and stamp.date() in days):
+            item.unlink()
+        else:
+            days.add(stamp.date())
+
+
+def scheduled_backups(path, stop):
+    while not stop.wait(3600):
+        try:
+            backup(path)
+            prune_backups(path)
+        except Exception:
+            logging.exception("Scheduled backup failed")
 
 
 def initialize(path):
@@ -96,17 +122,36 @@ def main():
             return
         if not get_user_model().objects.filter(is_superuser=True, is_active=True).exists():
             raise RuntimeError("Administrator setup was cancelled.")
-    host = os.getenv("RM_BIND", "127.0.0.1")
+    host = os.getenv("RM_BIND", "0.0.0.0")
     port = int(os.getenv("RM_PORT", "8000"))
     local = "127.0.0.1" if host == "0.0.0.0" else host
     if local not in settings.ALLOWED_HOSTS:
         raise RuntimeError("Include the local address in RM_ALLOWED_HOSTS.")
     server = create_server(get_wsgi_application(), host=host, port=port, threads=6)
+    from django.db import connection
+    with connection.cursor() as cursor:
+        cursor.execute("PRAGMA journal_mode=WAL")
+        if cursor.fetchone()[0].lower() != "wal":
+            raise RuntimeError("Could not enable SQLite WAL; use a local disk.")
+    backup(path)
+    prune_backups(path)
+    stop = threading.Event()
+    worker = threading.Thread(target=scheduled_backups, args=(path, stop), daemon=True)
+    worker.start()
     url = f"http://{local}:{port}/"
     print("Serving", url, "Allowed hosts", settings.ALLOWED_HOSTS, flush=True)
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, args=(url,)).start()
-    server.run()
+    if host == "0.0.0.0":
+        for address in settings.ALLOWED_HOSTS:
+            if address not in ("localhost", "127.0.0.1", "[::1]"):
+                print(f"Browser access: http://{address}:{port}/", flush=True)
+    try:
+        server.run()
+    finally:
+        stop.set()
+        server.close()
+        worker.join(timeout=5)
 
 
 if __name__ == "__main__":

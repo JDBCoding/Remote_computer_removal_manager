@@ -1,4 +1,11 @@
 from django.contrib import admin
+
+
+def superuser_only(request):
+    return request.user.is_active and request.user.is_superuser
+
+
+admin.site.has_permission = superuser_only
 from .models import Part, PartInstallation, DrawingReference, InstallationRequirement
 
 

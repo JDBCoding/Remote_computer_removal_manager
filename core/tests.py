@@ -14,7 +14,7 @@ class PartWorkflowTests(TestCase):
 
     def test_get_does_not_create_location(self):
         response = self.client.get(reverse("add_install_location", args=[self.part.pk]))
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(self.part.installations.count(), 1)
 
     def test_get_does_not_delete_requirement(self):
@@ -42,3 +42,23 @@ class PartWorkflowTests(TestCase):
             self.assertEqual(list(response.context["parts"]), [self.part])
         response = self.client.get(reverse("home"), {"q": "Synthetic"})
         self.assertEqual(list(response.context["parts"]), [])
+
+    def test_add_location_preserves_existing_location(self):
+        self.location.sta = "100"
+        self.location.save()
+        response = self.client.post(reverse("add_install_location", args=[self.part.pk]), {
+            "name": "", "sta": "200", "bl": "25", "wl": "50", "notes": "Synthetic",
+            "drawings-TOTAL_FORMS": "1", "drawings-INITIAL_FORMS": "0",
+            "drawings-0-dwg": "TEST-DWG", "drawings-0-sht": "1",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.location.refresh_from_db()
+        self.assertEqual(self.location.sta, "100")
+        self.assertEqual(self.part.installations.count(), 2)
+        self.assertEqual(self.part.installations.get(sta="200").drawing_refs.get().dwg, "TEST-DWG")
+
+    def test_duplicate_part_redirects_to_existing_record(self):
+        response = self.client.post(reverse("add_part"), {"part_number": "test-001"})
+        self.assertRedirects(response, reverse("home") + "?part_number=TEST-001")
+        self.assertEqual(Part.objects.count(), 1)
+        self.assertEqual(self.part.installations.count(), 1)

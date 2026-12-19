@@ -4,6 +4,8 @@ from django.db import transaction
 logger = logging.getLogger(__name__)
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import JsonResponse
+from django.urls import reverse
+from urllib.parse import urlencode
 from django.views.decorators.http import require_POST, require_http_methods
 from django.db.models import Case, When, Value, IntegerField, Q
 from .models import (
@@ -16,6 +18,7 @@ from .models import (
 )
 from .forms import (
     PartForm,
+    PartInstallationForm,
     PartInstallationFormSet,
     PartInstallationCreateFormSet,
     DrawingReferenceFormSet,
@@ -87,22 +90,18 @@ def add_part(request):
         existing_part = None
         if submitted_part_number:
             existing_part = Part.objects.filter(
-                part_number=submitted_part_number
+                part_number__iexact=submitted_part_number
             ).first()
         if existing_part:
-            return render(
-                request,
-                "core/part_exists.html",
-                {
-                    "part": existing_part,
-                },
-            )
+            from django.contrib import messages
+            messages.info(request, "Part already exists. Add an installation location if needed.")
+            return redirect(reverse("home") + "?" + urlencode({"part_number": existing_part.pk}))
         part_form = PartForm(request.POST)
         formsset = InstallationRequirementFormSet(request.POST, prefix="form")
         if part_form.is_valid() and formsset.is_valid():
             try:
                 location_count = int(request.POST.get('location_count', '1') or '1')
-                if not 1 <= location_count <= 100:
+                if location_count != 1:
                     raise ValueError
                 drawing_counts = [int(request.POST.get(f'location_{i}_dwg_count', '1') or '1') for i in range(location_count)]
                 if any(not 0 <= count <= 100 for count in drawing_counts):
@@ -160,7 +159,7 @@ def add_part(request):
                         )
             formsset.instance = part
             formsset.save()
-            return redirect(f"/?part_number={part.part_number}")
+            return redirect(reverse("home") + "?" + urlencode({"part_number": part.pk}))
         else:
             logger.warning("Part Form Errors: %s", part_form.errors)
             logger.warning("Requirement Formset Errors: %s", formsset.errors)
@@ -214,8 +213,7 @@ def edit_part(request, pk):
             for drawings in active:
                 drawings.save()
             if request.POST.get("add_location") == "1":
-                part.installations.create(name=f"LOCATION {part.installations.count() + 1}")
-                return redirect("edit_part", pk=part.pk)
+                return redirect("add_install_location", pk=part.pk)
             from django.urls import reverse
             from urllib.parse import urlencode
             return redirect(reverse("home") + "?" + urlencode({"part_number": part.pk}))
@@ -226,24 +224,29 @@ def edit_part(request, pk):
         "drawing_formsets": drawing_formsets,
         "action": "Save",
         "part": part,
-        "show_location_name": True,
+        "show_location_name": len(installation_formset.forms) > 1,
     })
 
 
-@require_POST
+@require_http_methods(["GET", "POST"])
 @transaction.atomic
 def add_install_location(request, pk):
-   part = get_object_or_404(Part, pk=pk)
-   location_count = part.installations.count() + 1
-   installation = PartInstallation.objects.create(
-       part=part,
-       name=f"LOCATION {location_count}",
-       sta="",
-       bl="",
-       wl="",
-       notes="",
-   )
-   return redirect("edit_part", pk=part.pk)
+    part = get_object_or_404(Part, pk=pk)
+    location = PartInstallation(part=part, name="")
+    data = request.POST if request.method == "POST" else None
+    form = PartInstallationForm(data, instance=location)
+    drawings = DrawingReferenceFormSet(data, instance=location, prefix="drawings")
+    if request.method == "POST" and form.is_valid() and drawings.is_valid():
+        location = form.save(commit=False)
+        location.part = part
+        location.name = location.name or "DEFAULT"
+        location.save()
+        drawings.instance = location
+        drawings.save()
+        return redirect(reverse("home") + "?" + urlencode({"part_number": part.pk}))
+    return render(request, "core/add_location.html", {
+        "part": part, "form": form, "drawings": drawings,
+    })
 
 
 

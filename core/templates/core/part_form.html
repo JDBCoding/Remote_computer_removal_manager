@@ -75,7 +75,7 @@
 <label for="location_0_wl">WL</label>
 <input type="text" name="location_0_wl" id="location_0_wl" class="form-control">
 </div>
-<div class="rm-field rm-field-full location-notes-field" style="display: none;">
+<div class="rm-field rm-field-full location-notes-field">
 <label for="location_0_notes">Location Notes</label>
 <textarea name="location_0_notes" id="location_0_notes" class="form-control" rows="2"></textarea>
 </div>
@@ -114,12 +114,7 @@
 </div>
 </div>
 </div>
-<div class="mt-3">
-<button type="button" id="add-location-btn" class="btn btn-secondary">
 
-            + Add Additional Part Location
-</button>
-</div>
 
       {% else %}
 
@@ -155,7 +150,7 @@
                     {{ form.name }}
 </div>
 
-                {% endif %}
+                {% else %}{{ form.name.as_hidden }}{% endif %}
 <div class="rm-field">
 <label for="{{ form.sta.id_for_label }}">STA</label>
 
@@ -172,14 +167,11 @@
                   {{ form.wl }}
 </div>
 
-                {% if show_location_name %}
 <div class="rm-field rm-field-full">
 <label for="{{ form.notes.id_for_label }}">Location Notes</label>
 
                     {{ form.notes }}
 </div>
-
-                {% endif %}
 </div>
 <div class="mt-4">
 <h5>Drawing References</h5>
@@ -353,9 +345,6 @@ document.addEventListener("DOMContentLoaded", function () {
        const locationCards = document.querySelectorAll(".create-location-card");
        if (locationCards.length === 1) {
            document.querySelectorAll(".location-name-field").forEach(function (field) {
-               field.style.display = "none";
-           });
-           document.querySelectorAll(".location-notes-field").forEach(function (field) {
                field.style.display = "none";
            });
            const firstName = document.getElementById("location_0_name");

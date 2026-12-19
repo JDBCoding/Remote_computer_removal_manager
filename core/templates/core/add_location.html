@@ -1,0 +1,37 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-form-page">
+<h1>Add Installation Location</h1>
+<p>{{ part.part_number }} — {{ part.description }}</p>
+<p>Existing installation locations will remain unchanged.</p>
+<form method="post" class="rm-part-form">
+{% csrf_token %}
+<section class="rm-form-panel">
+{{ form.as_p }}
+</section>
+<section class="rm-form-panel">
+<h2>Drawing References</h2>
+{{ drawings.management_form }}
+{{ drawings.non_form_errors }}
+<div id="drawing-rows">
+{% for drawing in drawings %}<div class="rm-requirement-editor">{{ drawing.as_p }}</div>{% endfor %}
+</div>
+<template id="empty-drawing"><div class="rm-requirement-editor">{{ drawings.empty_form.as_p }}</div></template>
+<button type="button" id="add-drawing" class="btn btn-secondary">+ Add Drawing Reference</button>
+</section>
+<div class="rm-form-actions">
+<button type="submit" class="btn btn-primary">Save Installation Location</button>
+<a href="{% url 'home' %}?part_number={{ part.pk|urlencode }}" class="btn btn-secondary">Cancel</a>
+</div>
+</form>
+</section>
+<script>
+document.getElementById("add-drawing").addEventListener("click", function () {
+    const count = document.getElementById("id_drawings-TOTAL_FORMS");
+    const index = Number(count.value);
+    const template = document.getElementById("empty-drawing");
+    document.getElementById("drawing-rows").insertAdjacentHTML("beforeend", template.innerHTML.replace(/__prefix__/g, String(index)));
+    count.value = index + 1;
+});
+</script>
+{% endblock %}

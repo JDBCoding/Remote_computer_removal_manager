@@ -71,6 +71,7 @@
                   <a href="{% url 'edit_part' selected_part.part_number %}" class="btn btn-warning">
                      Edit Part
                   </a>
+                  <a href="{% url 'add_install_location' selected_part.pk %}" class="btn btn-secondary">+ Add Installation Location</a>
                   <a href="{% url 'edit_requirements' selected_part.part_number %}" class="btn btn-secondary">
                      Requirements
                   </a>

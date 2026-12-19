@@ -8,8 +8,9 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       RM_UPDATE_CHECK: '0'
@@ -55,3 +56,18 @@ jobs:
         run: python -m PyInstaller --noconfirm RemovalManager.spec
       - if: runner.os == 'Windows'
         run: ./dist/RemovalManager/RemovalManager.exe --check
+      - if: runner.os == 'Windows'
+        name: Upload validated Windows test package
+        uses: actions/upload-artifact@v4
+        with:
+          name: RemovalManager-Windows-test
+          path: |
+            dist/RemovalManager/
+            !dist/**/*.sqlite*
+            !dist/**/*.db
+            !dist/**/.rm-secret
+            !dist/**/.env
+            !dist/**/logs/**
+            !dist/**/backups/**
+          if-no-files-found: error
+          retention-days: 7

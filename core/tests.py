@@ -95,3 +95,15 @@ class PartWorkflowTests(TestCase):
             "parts": [self.part.pk, self.part.pk], "operations": ["010", "010"],
         })
         self.assertEqual(response.status_code, 400)
+
+    def test_flag_is_idempotent_and_keeps_part(self):
+        url = reverse("flag_part", args=[self.part.pk])
+        self.client.post(url, {"reason": "Synthetic review"})
+        self.part.refresh_from_db()
+        stamp = self.part.deletion_flagged_at
+        self.assertIsNotNone(stamp)
+        self.client.post(url, {"reason": "Duplicate"})
+        self.part.refresh_from_db()
+        self.assertEqual(self.part.deletion_flagged_at, stamp)
+        self.assertEqual(self.part.deletion_reason, "Synthetic review")
+        self.assertIsNone(self.part.deletion_notified_at)

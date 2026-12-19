@@ -1,0 +1,20 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-form-page">
+<h1>Flag Part for Deletion</h1>
+<p>{{ part.part_number }} — {{ part.description }}</p>
+{% if part.deletion_flagged_at %}
+<p>This part is already awaiting review: {{ part.deletion_reason }}</p>
+{% else %}
+<p>The part remains available until an administrator reviews the request.</p>
+<form method="post">
+{% csrf_token %}
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+<label for="reason">Reason for deletion</label>
+<textarea name="reason" id="reason" class="form-control" required maxlength="2000" rows="4">{{ reason }}</textarea>
+<button type="submit" class="btn btn-warning mt-3">Submit for Review</button>
+</form>
+{% endif %}
+<a href="{% url 'home' %}?part_number={{ part.pk|urlencode }}" class="btn btn-secondary mt-3">Return to Part</a>
+</section>
+{% endblock %}

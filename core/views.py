@@ -250,12 +250,30 @@ def add_install_location(request, pk):
 
 
 
+@require_POST
 def delete_part(request, pk):
+    from django.core.exceptions import PermissionDenied
+    if not request.user.is_active or not request.user.is_superuser:
+        raise PermissionDenied
+    get_object_or_404(Part, pk=pk).delete()
+    return redirect("home")
+
+
+@require_http_methods(["GET", "POST"])
+def flag_part(request, pk):
+    from django.utils import timezone
+    from django.contrib import messages
     part = get_object_or_404(Part, pk=pk)
     if request.method == "POST":
-        part.delete()
-        return redirect("home")
-    return render(request, "core/part_delete.html", {"part": part})
+        reason = request.POST.get("reason", "").strip()
+        if not reason or len(reason) > 2000:
+            return render(request, "core/flag_part.html", {"part": part, "error": "Enter a reason of up to 2000 characters.", "reason": reason}, status=400)
+        created = Part.objects.filter(pk=pk, deletion_flagged_at__isnull=True).update(
+            deletion_reason=reason, deletion_flagged_at=timezone.now(), deletion_notified_at=None)
+        messages.info(request, "Deletion review requested." if created else "This part is already awaiting review.")
+        return redirect(reverse("home") + "?" + urlencode({"part_number": pk}))
+    return render(request, "core/flag_part.html", {"part": part})
+
 
 
 def add_requirement(request, pk):

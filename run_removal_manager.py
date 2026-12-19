@@ -138,6 +138,9 @@ def main():
     stop = threading.Event()
     worker = threading.Thread(target=scheduled_backups, args=(path, stop), daemon=True)
     worker.start()
+    from core.notifications import notification_worker
+    mail_worker = threading.Thread(target=notification_worker, args=(stop,), daemon=True)
+    mail_worker.start()
     url = f"http://{local}:{port}/"
     print("Serving", url, "Allowed hosts", settings.ALLOWED_HOSTS, flush=True)
     if not args.no_browser:
@@ -152,6 +155,7 @@ def main():
         stop.set()
         server.close()
         worker.join(timeout=5)
+        mail_worker.join(timeout=5)
 
 
 if __name__ == "__main__":

@@ -55,6 +55,9 @@ class Part(models.Model):
    part_number = models.CharField(max_length=15, primary_key=True)
    description = models.TextField(max_length=60, blank=False)
    notes = models.TextField(blank=True)
+   deletion_reason = models.TextField(blank=True)
+   deletion_flagged_at = models.DateTimeField(null=True, blank=True)
+   deletion_notified_at = models.DateTimeField(null=True, blank=True)
    def ensure_default_installation(self):
        existing = self.installations.order_by('pk').first()
        return existing if existing else self.installations.create(name='DEFAULT')

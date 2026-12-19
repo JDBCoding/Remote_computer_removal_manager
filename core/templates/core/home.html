@@ -77,6 +77,11 @@
                   </a>
                </div>
             </div>
+            {% if selected_part.deletion_flagged_at %}
+            <div class="alert alert-warning" role="alert"><strong>Pending deletion review</strong><p>{{ selected_part.deletion_reason }}</p>Verify the reference information before use.</div>
+            {% else %}
+            <a href="{% url 'flag_part' selected_part.pk %}" class="btn btn-secondary mb-3">Flag for Deletion</a>
+            {% endif %}
             <div class="spec-grid">
                <div>Description</div>
                <div>{{ selected_part.description }}</div>

@@ -21,7 +21,16 @@ class LocationInline(admin.TabularInline):
 
 @admin.register(Part)
 class PartAdmin(admin.ModelAdmin):
-    list_display = ("part_number", "description")
+    list_display = ("part_number", "description", "deletion_flagged_at", "deletion_notified_at")
+    list_filter = ("deletion_flagged_at",)
+    readonly_fields = ("deletion_reason", "deletion_flagged_at", "deletion_notified_at")
+    actions = ["dismiss_deletion_flags"]
+
+    @admin.action(description="Dismiss selected deletion flags")
+    def dismiss_deletion_flags(self, request, queryset):
+        count = queryset.filter(deletion_flagged_at__isnull=False).update(
+            deletion_reason="", deletion_flagged_at=None, deletion_notified_at=None)
+        self.message_user(request, f"Dismissed {count} deletion flag(s).")
     search_fields = ("part_number", "description")
     inlines = [LocationInline, RequirementInline]
 

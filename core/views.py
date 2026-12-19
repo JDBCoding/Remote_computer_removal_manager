@@ -207,7 +207,9 @@ def edit_part(request, pk):
             )
             valid.append(False)
         if all(valid):
-            part_form.save()
+            edited_part = part_form.save(commit=False)
+            edited_part.description = edited_part.description.upper()
+            edited_part.save(update_fields=["description", "notes"])
             formsset.save()
             installation_formset.save()
             for drawings in active:

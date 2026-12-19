@@ -6,7 +6,6 @@ import re
 import threading
 from urllib.request import Request, urlopen
 from urllib.error import URLError
-from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
 
@@ -18,6 +17,8 @@ _status = {"state": "not_checked"}
 
 
 def version_tuple(value):
+    if not isinstance(value, str):
+        return None
     match = re.fullmatch(r"v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})", value)
     return tuple(map(int, match.groups())) if match else None
 
@@ -35,6 +36,8 @@ def check_release():
     if len(raw) > 512000:
         raise ValueError("Release response too large")
     release = json.loads(raw)
+    if not isinstance(release, dict):
+        raise ValueError("Invalid release response")
     tag = release.get("tag_name", "")
     candidate = version_tuple(tag)
     if not candidate or release.get("draft") or release.get("prerelease"):

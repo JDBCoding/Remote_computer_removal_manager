@@ -127,3 +127,64 @@ class PartWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 400)
         self.part.refresh_from_db()
         self.assertIsNone(self.part.deletion_flagged_at)
+
+
+class BackupTests(TestCase):
+    def test_backup_preserves_committed_wal_data(self):
+        import sqlite3
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from contextlib import closing
+        from run_removal_manager import backup
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "synthetic.sqlite3"
+            with closing(sqlite3.connect(path)) as source:
+                source.execute("PRAGMA journal_mode=WAL")
+                source.execute("CREATE TABLE sample (value TEXT)")
+                source.execute("INSERT INTO sample VALUES ('synthetic')")
+                source.commit()
+                target = backup(path)
+                with closing(sqlite3.connect(target)) as restored:
+                    self.assertEqual(restored.execute("SELECT value FROM sample").fetchone(), ("synthetic",))
+                    self.assertEqual(restored.execute("PRAGMA integrity_check").fetchone(), ("ok",))
+                self.assertFalse(list(target.parent.glob("*.partial")))
+
+    def test_retention_keeps_recent_and_daily_snapshots(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from datetime import datetime, timedelta, timezone
+        from run_removal_manager import prune_backups
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "synthetic.sqlite3"
+            directory = path.parent / "backups"
+            directory.mkdir()
+            now = datetime.now(timezone.utc)
+            day = (now - timedelta(days=3)).replace(hour=12)
+            def snapshot(stamp):
+                item = directory / stamp.strftime("shop-%Y%m%dT%H%M%S%fZ.sqlite3")
+                item.touch()
+                return item
+            recent = snapshot(now - timedelta(hours=1))
+            newest = snapshot(day)
+            older = snapshot(day - timedelta(hours=1))
+            expired = snapshot(now - timedelta(days=31))
+            prune_backups(path)
+            self.assertTrue(recent.exists())
+            self.assertTrue(newest.exists())
+            self.assertFalse(older.exists())
+            self.assertFalse(expired.exists())
+
+
+class UpdateCheckTests(TestCase):
+    def test_version_validation(self):
+        from core.updates import version_tuple
+        self.assertEqual(version_tuple("v1.2.3"), (1, 2, 3))
+        for invalid in (None, 123, "1.2", "v1.2.3-beta"):
+            self.assertIsNone(version_tuple(invalid))
+
+    def test_disabled_check_never_contacts_network(self):
+        from unittest.mock import patch
+        from core.updates import check_release
+        with patch.dict("os.environ", {"RM_UPDATE_CHECK": "0"}), patch("core.updates.urlopen") as network:
+            self.assertEqual(check_release(), {"state": "disabled"})
+            network.assert_not_called()

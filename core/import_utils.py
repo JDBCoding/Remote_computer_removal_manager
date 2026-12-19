@@ -3,7 +3,7 @@ from typing import Tuple
 
 
 def norm_title(value: str) -> str:
-    """Normalize Oracle/Excel DCB_TITLE keys.
+    """Normalize Excel DCB_TITLE keys.
 
     Examples:
       - "Drawing Authority" -> "drawing authority"

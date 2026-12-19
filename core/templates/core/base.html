@@ -12,10 +12,10 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <nav class="rm-navbar" aria-label="Main navigation">
     <div class="rm-navbar-inner">
-      <a class="rm-brand" href="{% url 'home' %}">REMOVAL MANAGER <span class="rm-brand-caption">Manufacturing reference</span></a>
+      <a class="rm-brand" href="{% url 'home' %}"><span class="rm-brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M5 34 24 5l19 29-19-8-19 8Z" stroke="currentColor" stroke-width="2.5"/><path d="M24 5v21M13 38h22M18 43h12" stroke="currentColor" stroke-width="2.5"/></svg></span><span>REMOVAL<span class="rm-brand-accent"> MANAGER</span><span class="rm-brand-caption">AIRCRAFT MANUFACTURING / REFERENCE SYSTEM</span></span></a>
       <div class="rm-nav-links">
-        <a href="{% url 'home' %}">Parts Control</a>
-        <a href="{% url 'planning_request_create' %}">Planning Requests</a>
+        <a href="{% url 'home' %}" {% if request.resolver_match.url_name == "home" %}aria-current="page"{% endif %}>Parts Control</a>
+        <a href="{% url 'planning_request_create' %}" {% if request.resolver_match.url_name == "planning_request_create" %}aria-current="page"{% endif %}>Planning Requests</a>
         <a href="{% url 'how_to_use' %}">Help</a>
         {% if request.user.is_superuser %}<a href="{% url 'software_updates' %}">Software Updates</a>{% endif %}
         <a href="{% url 'admin:index' %}">Admin</a>

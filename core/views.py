@@ -178,74 +178,49 @@ def add_part(request):
 @transaction.atomic
 def edit_part(request, pk):
     part = get_object_or_404(Part, pk=pk)
+    data = request.POST if request.method == "POST" else None
+    part_form = PartForm(data, instance=part)
+    formsset = InstallationRequirementFormSet(data, instance=part, prefix="form")
+    installation_formset = PartInstallationFormSet(data, instance=part, prefix="install")
+    drawing_formsets = [
+        (form.instance.pk, DrawingReferenceFormSet(
+            data, instance=form.instance, prefix=f"dwg-{form.prefix}"
+        ))
+        for form in installation_formset.forms
+    ]
     if request.method == "POST":
-        part_form = PartForm(request.POST, instance=part)
-        formsset = InstallationRequirementFormSet(
-            request.POST, instance=part, prefix="form"
-        )
-        installation_formset = PartInstallationFormSet(
-            request.POST, instance=part, prefix="install"
-        )
-        installations_valid = installation_formset.is_valid()
-        drawing_formsets = []
-        if installations_valid:
-            for install_form in installation_formset.forms:
-                installation_instance = install_form.instance
-                drawing_formset = DrawingReferenceFormSet(
-                    request.POST,
-                    instance=installation_instance,
-                    prefix=f"dwg-{install_form.prefix}",
-                )
-                drawing_formsets.append(drawing_formset)
-        drawing_valid = all(fs.is_valid() for fs in drawing_formsets)
-        if (
-            part_form.is_valid()
-            and formsset.is_valid()
-            and installations_valid
-            and drawing_valid
-        ):
-            part = part_form.save()
+        valid = [part_form.is_valid(), formsset.is_valid(), installation_formset.is_valid()]
+        active = []
+        for form, (_, drawings) in zip(installation_formset.forms, drawing_formsets):
+            if not getattr(form, "cleaned_data", {}).get("DELETE"):
+                active.append(drawings)
+                valid.append(drawings.is_valid())
+        if not active:
+            installation_formset._non_form_errors = installation_formset.error_class(
+                ["At least one installation location is required."]
+            )
+            valid.append(False)
+        if all(valid):
+            part_form.save()
             formsset.save()
             installation_formset.save()
-            for drawing_formset in drawing_formsets:
-                drawing_formset.save()
-            return redirect(f"/?part_number={part.part_number}")
-        else:
-            logger.warning("Part Form Errors: %s", part_form.errors)
-            logger.warning("Requirement Formset Errors: %s", formsset.errors)
-            logger.warning(
-                "Installation Formset Errors: %s", installation_formset.errors
-            )
-            for drawing_formset in drawing_formsets:
-                logger.warning("Drawing Formset Errors: %s", drawing_formset.errors)
-    else:
-        part_form = PartForm(instance=part)
-        formsset = InstallationRequirementFormSet(instance=part, prefix="form")
-        installation_formset = PartInstallationFormSet(instance=part, prefix="install")
-        drawing_formsets = []
-        for install_form in installation_formset.forms:
-            drawing_formsets.append(
-                (
-                    install_form.instance.pk,
-                    DrawingReferenceFormSet(
-                        instance=install_form.instance,
-                        prefix=f"dwg-{install_form.prefix}",
-                    ),
-                )
-            )
-    return render(
-        request,
-        "core/part_form.html",
-        {
-            "part_form": part_form,
-            "formset": formsset,
-            "installation_formset": installation_formset,
-            "drawing_formsets": drawing_formsets,
-            "action": "Save",
-            "part": part,
-            "show_location_name": part.installations.count() > 1,
-        },
-    )
+            for drawings in active:
+                drawings.save()
+            if request.POST.get("add_location") == "1":
+                part.installations.create(name=f"LOCATION {part.installations.count() + 1}")
+                return redirect("edit_part", pk=part.pk)
+            from django.urls import reverse
+            from urllib.parse import urlencode
+            return redirect(reverse("home") + "?" + urlencode({"part_number": part.pk}))
+    return render(request, "core/part_form.html", {
+        "part_form": part_form,
+        "formset": formsset,
+        "installation_formset": installation_formset,
+        "drawing_formsets": drawing_formsets,
+        "action": "Save",
+        "part": part,
+        "show_location_name": True,
+    })
 
 
 @require_POST
@@ -261,13 +236,6 @@ def add_install_location(request, pk):
        wl="",
        notes="",
    )
-   DrawingReference.objects.create(
-       installation=installation,
-       dwg="",
-       sht="",
-       rev="",
-       note="",
-    )
    return redirect("edit_part", pk=part.pk)
 
 

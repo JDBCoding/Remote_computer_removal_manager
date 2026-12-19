@@ -4,6 +4,14 @@ from django.forms import modelformset_factory, inlineformset_factory
 
 
 class PartForm(forms.ModelForm):
+   def __init__(self, *args, **kwargs):
+       super().__init__(*args, **kwargs)
+       if not self.instance._state.adding:
+           self.fields['part_number'].disabled = True
+
+   def clean_part_number(self):
+       return self.cleaned_data['part_number'].strip().upper()
+
    class Meta:
        model = Part
        fields = [

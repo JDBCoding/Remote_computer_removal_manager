@@ -7,6 +7,7 @@
 <form method="post" class="rm-part-form" novalidate>
 
     {% csrf_token %}
+{% if part_form.errors %}<div class="alert alert-danger" role="alert">{{ part_form.errors }}</div>{% endif %}
 <section class="rm-form-panel">
 <div class="rm-panel-title">
 
@@ -185,10 +186,12 @@
 {% for install_id, drawing_formset in drawing_formsets %}
    {% if install_id == form.instance.pk %}
        {{ drawing_formset.management_form }}
+       {{ drawing_formset.non_form_errors }}
 <div class="edit-dwg-container" data-prefix="{{ drawing_formset.prefix }}">
            {% for dwg_form in drawing_formset %}
 <div class="rm-requirement-editor mt-3 edit-dwg-row">
                {{ dwg_form.id }}
+               {% if dwg_form.errors %}<div class="alert alert-danger" role="alert">{{ dwg_form.errors }}</div>{% endif %}
 <div class="rm-form-grid rm-form-grid-2">
 <div class="rm-field">
 <label>DWG</label>
@@ -245,7 +248,7 @@
           {% endfor %}
 </div>
 <div class="mt-3">
-<button type="submit" formmethod="post" formaction="{% url 'add_install_location' part.pk %}" class="btn btn-secondary">
+<button type="submit" name="add_location" value="1" class="btn btn-secondary">
 
             + Add Another Install Location
 </button>

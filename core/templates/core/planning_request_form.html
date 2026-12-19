@@ -1,82 +1,61 @@
 {% extends "core/base.html" %}
-
 {% block content %}
 <section class="rm-form-page">
-   <form method="post" class="rm-part-form">
-
-      {% csrf_token %}
-      <section class="rm-form-panel">
-         <div class="rm-panel-title">
-
-            Create Planning Request
-         </div>
-         <div class="rm-form-grid rm-form-grid-2">
-            <div class="rm-field">
-               <label for="job_number">Job Number</label>
-               <input type="text" name="job_number" id="job_number" class="form-control">
-            </div>
-            <div class="rm-field rm-field-full">
-               <label for="notes">General Notes</label>
-               <textarea name="notes" id="notes" class="form-control" rows="2"></textarea>
-            </div>
-         </div>
-      </section>
-      <section class="rm-form-panel">
-         <div class="rm-panel-title">
-
-            Select Parts
-         </div>
-         <p class="text-muted">
-
-            Select the parts and enter their operation numbers. Installation requirements apply to every location. For a part used in multiple operations, separate operation numbers with commas.
-         </p>
-         <div class="rm-requirements-formset">
-
-            {% for part in parts %}
-            <div class="rm-requirement-editor">
-               <h5 class="mb-3">
-
-                  {{ part.part_number }} - {{ part.description }}
-               </h5>
-
-               <div class="rm-planning-location-card">
-                  <div class="rm-planning-check-row">
-                     <input class="form-check-input" type="checkbox" name="parts" value="{{ part.pk }}" id="part_{{ forloop.counter }}">
-                     <label for="part_{{ forloop.counter }}">Include {{ part.part_number }}</label>
-                  </div>
-                  <div class="rm-field">
-                     <label for="op_{{ forloop.counter }}">Operation Number(s)</label>
-                     <input type="text" name="op_{{ part.pk }}" id="op_{{ forloop.counter }}" maxlength="549" class="form-control" placeholder="e.g. 010 or 010, 020">
-                  </div>
-                  <div class="mt-2">
-                     <strong>Installation Requirements</strong>
-                     {% for req in part.requirements.all %}
-                     <div>{{ req.requirement_type }}{% if req.note %} — {{ req.note }}{% endif %}</div>
-                     {% empty %}<div class="text-muted">No requirements listed.</div>{% endfor %}
-                  </div>
-               </div>
-            </div>
-
-            {% empty %}
-            <div class="alert alert-warning">
-
-               No parts found in the database.
-            </div>
-
-            {% endfor %}
-         </div>
-      </section>
-      <div class="rm-form-actions">
-         <button type="submit" class="btn btn-primary">
-
-            Build Planning Request
-         </button>
-         <a href="/" class="btn btn-secondary">
-
-            Cancel
-         </a>
-      </div>
-   </form>
+<form method="post" class="rm-part-form">
+{% csrf_token %}
+<section class="rm-form-panel">
+<div class="rm-panel-title">Create Planning Request</div>
+<div class="rm-form-grid rm-form-grid-2">
+<div class="rm-field"><label for="job_number">Job Number</label><input name="job_number" id="job_number" maxlength="10" class="form-control"></div>
+<div class="rm-field rm-field-full"><label for="notes">General Notes</label><textarea name="notes" id="notes" class="form-control" rows="2"></textarea></div>
+</div>
 </section>
-
+<section class="rm-form-panel">
+<div class="rm-panel-title">Planning Entries</div>
+<p>Choose a part and enter its operation number. Add another entry for each additional removal, even if the part number is the same.</p>
+{% if parts %}
+<div id="planning-entries" class="rm-requirements-formset"></div>
+<template id="planning-entry">
+<div class="rm-requirement-editor">
+<div class="rm-form-grid rm-form-grid-2">
+<div class="rm-field"><label>Part Number<select name="parts" class="form-select" required><option value="">Select a part</option>{% for part in parts %}<option value="{{ part.pk }}">{{ part.part_number }} — {{ part.description }}</option>{% endfor %}</select></label></div>
+<div class="rm-field"><label>Operation Number<input name="operations" class="form-control" maxlength="10" required></label></div>
+</div>
+<button type="button" class="btn btn-secondary remove-entry">Remove Entry</button>
+</div>
+</template>
+<button type="button" id="add-entry" class="btn btn-secondary">+ Add Planning Entry</button>
+{% else %}<p>No parts found in the database.</p>{% endif %}
+</section>
+<div class="rm-form-actions">
+<button type="submit" class="btn btn-primary" {% if not parts %}disabled{% endif %}>Build Planning Request</button>
+<a href="{% url 'home' %}" class="btn btn-secondary">Cancel</a>
+</div>
+</form>
+</section>
+<script>
+(function () {
+    const entries = document.getElementById("planning-entries");
+    if (!entries) return;
+    const template = document.getElementById("planning-entry");
+    function update() {
+        const rows = entries.querySelectorAll(".remove-entry");
+        rows.forEach(button => { button.disabled = rows.length === 1; });
+        document.getElementById("add-entry").disabled = rows.length >= 500;
+    }
+    function add() {
+        entries.appendChild(template.content.cloneNode(true));
+        update();
+    }
+    document.getElementById("add-entry").addEventListener("click", add);
+    entries.addEventListener("click", event => {
+        const button = event.target.closest(".remove-entry");
+        if (button && entries.children.length > 1) {
+            button.closest(".rm-requirement-editor").remove();
+            update();
+        }
+    });
+    add();
+})();
+</script>
 {% endblock %}

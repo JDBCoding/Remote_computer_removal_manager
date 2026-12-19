@@ -70,7 +70,7 @@ class PartWorkflowTests(TestCase):
         self.part.installations.create(name="SECOND")
         InstallationRequirement.objects.create(part=self.part, requirement_type="TORQUE", note="Synthetic note")
         response = self.client.post(reverse("planning_request_create"), {
-            "parts": [self.part.pk], "op_" + self.part.pk: "010", "job_number": "TEST",
+            "parts": [self.part.pk], "operations": ["010"], "job_number": "TEST",
         })
         self.assertEqual(response.status_code, 200)
         message = response.context["planning_message"]
@@ -82,10 +82,16 @@ class PartWorkflowTests(TestCase):
     def test_planning_same_part_multiple_operations(self):
         InstallationRequirement.objects.create(part=self.part, requirement_type="SEAL")
         response = self.client.post(reverse("planning_request_create"), {
-            "parts": [self.part.pk], "op_" + self.part.pk: "010, 020",
+            "parts": [self.part.pk, self.part.pk], "operations": ["010", "020"],
         })
         self.assertEqual(response.status_code, 200)
         message = response.context["planning_message"]
         self.assertIn("OP: 010", message)
         self.assertIn("OP: 020", message)
         self.assertEqual(message.count("SEAL"), 2)
+
+    def test_planning_rejects_duplicate_part_operation_pair(self):
+        response = self.client.post(reverse("planning_request_create"), {
+            "parts": [self.part.pk, self.part.pk], "operations": ["010", "010"],
+        })
+        self.assertEqual(response.status_code, 400)

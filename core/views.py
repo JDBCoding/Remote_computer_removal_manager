@@ -337,12 +337,17 @@ def planning_request_create(request):
         job_number = request.POST.get("job_number", "").strip()
         notes = request.POST.get("notes", "").strip()
         selected = request.POST.getlist("parts")
-        if not selected or len(set(selected)) != len(selected):
-            return HttpResponseBadRequest("Select at least one part, each only once.")
+        operations = [op.strip() for op in request.POST.getlist("operations")]
+        if not selected or len(selected) != len(operations) or len(selected) > 500:
+            return HttpResponseBadRequest("Enter between 1 and 500 complete planning entries.")
+        if any(not op or len(op) > 10 or "\n" in op or "\r" in op for op in operations):
+            return HttpResponseBadRequest("Enter an operation of up to 10 characters for every entry.")
+        if len(set(zip(selected, operations))) != len(selected):
+            return HttpResponseBadRequest("The same part and operation cannot be entered twice.")
         if len(job_number) > 10:
             return HttpResponseBadRequest("Job number exceeds 10 characters.")
         by_number = {part.pk: part for part in parts.filter(pk__in=selected)}
-        if len(by_number) != len(selected):
+        if len(by_number) != len(set(selected)):
             return HttpResponseBadRequest("A selected part is no longer available.")
         lines = []
         if job_number:
@@ -351,21 +356,16 @@ def planning_request_create(request):
             lines.append(f"Notes: {notes}")
         if lines:
             lines.append("")
-        for number in selected:
+        for number, op in zip(selected, operations):
             part = by_number[number]
-            operations = [op.strip() for op in request.POST.get(f"op_{number}", "").split(",")]
-            if (len(operations) > 50 or any(not op or len(op) > 10 or "\n" in op or "\r" in op for op in operations)
-                    or len(set(operations)) != len(operations)):
-                return HttpResponseBadRequest("Enter one or more distinct operations, separated by commas, up to 10 characters each.")
+            lines.extend([f"OP: {op}", f"Part: {number}",
+                          "Planning please add the following data collect/s:"])
             requirements = list(part.requirements.all())
-            for op in operations:
-                lines.extend([f"OP: {op}", f"Part: {number}",
-                              "Planning please add the following data collect/s:"])
-                for req in requirements:
-                    lines.append(f"- {req.requirement_type}" + (f" - {req.note}" if req.note else ""))
-                if not requirements:
-                    lines.append("- (No requirements listed)")
-                lines.append("")
+            for req in requirements:
+                lines.append(f"- {req.requirement_type}" + (f" - {req.note}" if req.note else ""))
+            if not requirements:
+                lines.append("- (No requirements listed)")
+            lines.append("")
         return render(request, "core/planning_message_result.html", {
             "planning_message": "\n".join(lines).strip(),
             "email_subject": f"Planning Request - Job {job_number}".strip(),

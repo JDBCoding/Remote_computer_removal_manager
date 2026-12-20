@@ -16,7 +16,7 @@ from .models import (
     PlanningRequest,
     PlanningRequestItem,
 )
-from .location_names import refresh_location_names, directional_names, display_name
+from .location_names import refresh_location_names, names_in_reference_frame, display_name
 from .forms import (
     PartForm,
     PartInstallationForm,
@@ -73,7 +73,8 @@ def home(request):
             "drawing_refs"
         ).order_by("id")
         installations = list(installations)
-        names = directional_names([(loc.sta, loc.bl, loc.wl) for loc in installations])
+        names = names_in_reference_frame([(loc.sta, loc.bl, loc.wl) for loc in installations],
+                                         [loc.xml_source_data.get("conversion") for loc in installations])
         for loc, calculated in zip(installations, names):
             loc.relative_name = display_name(loc.name, calculated)
             loc.name_needs_review = calculated is None

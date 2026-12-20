@@ -7,13 +7,15 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Part, PartInstallation, DrawingReference
-from .parts_xml_import import NS, FIELDS, read_rows, analyze, boom_coordinates, source_identity, source_note, source_key, source_metadata
+from .parts_xml_import import NS, FIELDS, read_rows, analyze, boom_coordinates, coordinates_for_version, AIRPLANE_VERSION, source_identity, source_note, source_key, source_metadata
 
 
-def xml_fixture(invalid=False, part_number="TEST-001", description="Synthetic part"):
+def xml_fixture(invalid=False, part_number="TEST-001", description="Synthetic part", bounds=None):
     book = Element(NS + "Workbook")
     table = SubElement(SubElement(book, NS + "Worksheet"), NS + "Table")
     data = dict(zip(FIELDS, [part_number, description, "TEST-DWG", "", "", "1", "3", "2", "4", "3", "5"]))
+    if bounds is not None:
+        data.update(zip(FIELDS[5:], map(str, bounds)))
     if invalid:
         data["X min"] = "invalid"
     order = list(reversed(FIELDS))
@@ -34,8 +36,8 @@ class XmlImportAdminTests(TestCase):
     def tearDown(self):
         cache.clear()
 
-    def upload(self, invalid=False):
-        return self.client.post(self.url, {"action": "upload", "xml_file": xml_fixture(invalid)})
+    def upload(self, invalid=False, coordinate_mode="boom"):
+        return self.client.post(self.url, {"action": "upload", "coordinate_mode": coordinate_mode, "xml_file": xml_fixture(invalid)})
 
     def test_import_button_and_preview_then_commit(self):
         self.assertContains(self.client.get(reverse("admin:core_part_changelist")), "Import XML")
@@ -58,6 +60,83 @@ class XmlImportAdminTests(TestCase):
         self.client.post(self.url, {"action": "confirm", "coordinate_review": "yes", "token": preview.context["token"]})
         self.assertEqual(PartInstallation.objects.count(), 1)
         self.assertEqual(DrawingReference.objects.count(), 1)
+
+    @override_settings(RM_BOOM_CONVERSION_VALIDATED=False)
+    def test_airplane_direct_midpoint_preview_and_import(self):
+        preview = self.upload(coordinate_mode="airplane")
+        self.assertTrue(preview.context["can_import"])
+        self.assertContains(preview, "Direct XYZ midpoint")
+        self.assertNotContains(preview, 'name="coordinate_review"')
+        self.assertEqual(preview.context["report"]["records"][0]["coordinates"], ("2.000", "3.000", "4.000"))
+        self.assertEqual(Part.objects.count(), 0)
+        # A forged confirmation mode must not override the reviewed mode.
+        self.client.post(self.url, {"action": "confirm", "coordinate_mode": "boom", "token": preview.context["token"]})
+        loc = PartInstallation.objects.get()
+        self.assertEqual((loc.sta, loc.bl, loc.wl), ("2.000", "3.000", "4.000"))
+        self.assertEqual(loc.xml_source_data["conversion"], "airplane-midpoint-v1")
+        self.assertEqual(loc.xml_source_data["mid"], [2.0, 3.0, 4.0])
+        self.assertEqual(loc.xml_location_status, "Verified XML location")
+        repeated = self.upload(coordinate_mode="airplane")
+        self.assertEqual(repeated.context["location_changes"]["unchanged"], 1)
+        self.client.post(self.url, {"action": "confirm", "token": repeated.context["token"]})
+        self.assertEqual(PartInstallation.objects.count(), 1)
+        loc.sta = "123"
+        self.assertIn("review needed", loc.xml_location_status)
+
+    def test_mode_required_and_invalid_mode_rejected(self):
+        for mode in ("", "unknown"):
+            response = self.upload(coordinate_mode=mode)
+            self.assertTrue(response.context["upload_form"].errors)
+            self.assertNotIn("token", response.context)
+        self.assertEqual(Part.objects.count(), 0)
+
+    def test_same_source_different_mode_blocks_overwrite(self):
+        preview = self.upload(coordinate_mode="airplane")
+        self.client.post(self.url, {"action": "confirm", "token": preview.context["token"]})
+        wrong = self.upload(coordinate_mode="boom")
+        self.assertEqual(wrong.context["location_changes"]["conflict"], 1)
+        self.assertFalse(wrong.context["can_import"])
+        self.client.post(self.url, {"action": "confirm", "coordinate_review": "yes", "token": wrong.context["token"]})
+        loc = PartInstallation.objects.get()
+        self.assertEqual((loc.sta, loc.bl, loc.wl), ("2.000", "3.000", "4.000"))
+
+    def test_preview_recalculation_preserves_selected_mode(self):
+        preview = self.upload(coordinate_mode="airplane")
+        fields = {f"col_{i}": str(len(FIELDS) - 1 - i) for i in range(len(FIELDS))}
+        updated = self.client.post(self.url, {"action": "preview", "token": preview.context["token"],
+                                               "coordinate_mode": "boom", **fields})
+        self.assertTrue(updated.context["can_import"])
+        self.assertEqual(updated.context["report"]["coordinate_mode"], "airplane")
+        self.assertNotEqual(updated.context["token"], preview.context["token"])
+        self.client.post(self.url, {"action": "confirm", "token": updated.context["token"]})
+        self.assertEqual(PartInstallation.objects.get().sta, "2.000")
+
+    def test_mixed_coordinate_frames_do_not_generate_directional_names(self):
+        preview = self.upload(coordinate_mode="airplane")
+        self.client.post(self.url, {"action": "confirm", "token": preview.context["token"]})
+        boom = self.client.post(self.url, {"action": "upload", "coordinate_mode": "boom",
+                                         "xml_file": xml_fixture(bounds=(10, 12, 20, 22, 30, 32))})
+        self.assertTrue(boom.context["can_import"])
+        self.assertEqual(boom.context["report"]["records"][0]["location_name"], "Review location")
+        self.client.post(self.url, {"action": "confirm", "coordinate_review": "yes", "token": boom.context["token"]})
+        self.assertEqual(list(PartInstallation.objects.order_by("pk").values_list("name", flat=True)),
+                         ["DEFAULT", "DEFAULT"])
+
+    def test_airplane_signed_bounds_midpoint_precision(self):
+        report = analyze(xml_fixture(bounds=(1, 3, -12.5, -10.1234, -0.0002, 0)).read(),
+                         coordinate_mode="airplane")
+        self.assertFalse(report["errors"])
+        self.assertEqual(report["records"][0]["coordinates"], ("2.000", "-11.312", "0.000"))
+        with self.assertRaises(ValueError):
+            coordinates_for_version((1e25, 0, 0), AIRPLANE_VERSION)
+
+    def test_airplane_cannot_repair_legacy_boom_location(self):
+        rec = analyze(xml_fixture().read())["records"][0]
+        part = Part.objects.create(part_number=rec["pn"], description="Synthetic")
+        part.installations.create(name=source_identity(rec), notes=source_note(rec))
+        preview = self.upload(coordinate_mode="airplane")
+        self.assertFalse(preview.context["can_import"])
+        self.assertEqual(preview.context["location_changes"]["conflict"], 1)
 
     def test_confirmation_requires_coordinate_review(self):
         preview = self.upload()
@@ -86,7 +165,7 @@ class XmlImportAdminTests(TestCase):
         part.refresh_from_db()
         drawing.refresh_from_db()
         manual.refresh_from_db()
-        self.assertEqual((loc.sta, loc.bl, loc.wl), tuple(rec["boom"]))
+        self.assertEqual((loc.sta, loc.bl, loc.wl), tuple(rec["coordinates"]))
         self.assertEqual(loc.name, "DEFAULT")
         self.assertEqual(loc.notes, "User-authored note")
         self.assertEqual(loc.xml_source_id, source_key(rec))
@@ -122,7 +201,7 @@ class XmlImportAdminTests(TestCase):
     def test_long_part_number_and_description_are_preserved(self):
         pn = "TEST-IDENTIFIER-123456789"
         description = "SYNTHETIC LONG DESCRIPTION " * 5
-        preview = self.client.post(self.url, {"action": "upload", "xml_file": xml_fixture(part_number=pn, description=description)})
+        preview = self.client.post(self.url, {"action": "upload", "coordinate_mode": "boom", "xml_file": xml_fixture(part_number=pn, description=description)})
         self.assertTrue(preview.context["can_import"])
         self.client.post(self.url, {"action": "confirm", "coordinate_review": "yes", "token": preview.context["token"]})
         part = Part.objects.get(pk=pn)

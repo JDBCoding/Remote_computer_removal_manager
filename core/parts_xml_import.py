@@ -6,13 +6,15 @@ import xml.etree.ElementTree as ET
 from django.db import transaction
 from django.db.models import Q
 from .models import Part, PartInstallation, DrawingReference
-from .location_names import directional_names, display_name, refresh_location_names
+from .location_names import names_in_reference_frame, display_name, refresh_location_names
 
 NS = "{urn:schemas-microsoft-com:office:spreadsheet}"
 FIELDS = ("Part Number", "Part Name", "Part Number (top level)", "Part Number (next higher)", "Part Number (assembly)", "X min", "X max", "Y min", "Y max", "Z min", "Z max")
 OPTIONAL = set(FIELDS[2:5])
 MAX_BYTES = 20 * 1024 * 1024
 CONVERSION_VERSION = "provisional-boom-v1"
+AIRPLANE_VERSION = "airplane-midpoint-v1"
+COORDINATE_MODES = {"airplane": AIRPLANE_VERSION, "boom": CONVERSION_VERSION}
 
 
 def boom_coordinates(mid):
@@ -21,12 +23,24 @@ def boom_coordinates(mid):
     dx, dz = x - 1652.41655, z - 136.04685
     values = (0.97806976 * dx + 0.20827758 * dz, y,
               -0.20827758 * dx + 0.97806976 * dz)
-    if not all(map(math.isfinite, values)):
-        raise ValueError("Invalid converted boom coordinates.")
+    return format_coordinates(values)
+
+
+def format_coordinates(values):
+    if len(values) != 3 or not all(map(math.isfinite, values)):
+        raise ValueError("Invalid location coordinates.")
     result = tuple("0.000" if (s := f"{value:.3f}") == "-0.000" else s for value in values)
     if any(len(s) > 20 for s in result):
-        raise ValueError("Converted boom coordinate exceeds storage length.")
+        raise ValueError("Location coordinate exceeds storage length.")
     return result
+
+
+def coordinates_for_version(mid, version):
+    if version == CONVERSION_VERSION:
+        return boom_coordinates(mid)
+    if version == AIRPLANE_VERSION:
+        return format_coordinates(mid)
+    raise ValueError("Unknown XML coordinate system.")
 
 
 def normalize(s):
@@ -130,7 +144,10 @@ def validate_mapping(headers, mapping):
     if len(used) != len(set(used)):
         raise ValueError("Each source column may only be mapped once.")
 
-def analyze(raw, mapping=None):
+def analyze(raw, mapping=None, *, coordinate_mode="boom"):
+    if coordinate_mode not in COORDINATE_MODES:
+        raise ValueError("Choose airplane or boom coordinates.")
+    version = COORDINATE_MODES[coordinate_mode]
     headers, rows = read_rows(raw)
     mapping = detect(headers) if mapping is None else mapping
     validate_mapping(headers, mapping)
@@ -166,17 +183,17 @@ def analyze(raw, mapping=None):
                 raise ValueError("Invalid coordinate bounds.")
             # Preserve the exact legacy midpoint identity so re-upload repairs the same locations.
             mid = tuple(bounds[i]/2 + bounds[i+1]/2 for i in (0,2,4))
-            boom = boom_coordinates(mid)
+            coordinates = coordinates_for_version(mid, version)
             key = (pn, mid)
             if key not in records:
-                records[key] = {"pn": pn, "description": description, "mid": mid, "boom": boom, "drawings": [], "bounds": bounds}
+                records[key] = {"pn": pn, "description": description, "mid": mid, "coordinates": coordinates, "conversion": version, "drawings": [], "bounds": bounds}
             elif records[key]["description"] != description:
                 warnings.append(f"Data row {n}: conflicting description; first retained.")
             rec = records[key]
             rec["drawings"] = list(dict.fromkeys(rec["drawings"] + drawings))
         except (ValueError, OverflowError) as exc:
             errors.append(f"Data row {n}: {exc}")
-    return {"records": list(records.values()), "errors": errors, "warnings": warnings,
+    return {"records": list(records.values()), "errors": errors, "warnings": warnings, "coordinate_mode": coordinate_mode,
             "source_count": source_count, "parts": len({r["pn"] for r in records.values()}),
             "locations": len(records), "drawings": sum(len(r["drawings"]) for r in records.values()),
             "duplicates": source_count - len(errors) - len(records)}
@@ -189,7 +206,7 @@ def source_identity(rec):
     return "XML reference " + source_key(rec)
 
 
-def boom_location_name(rec):
+def default_location_name(rec):
     # Follow the existing unnamed-location convention; never expose import IDs.
     return "DEFAULT"
 
@@ -201,7 +218,7 @@ def source_note(rec):
 
 
 def source_metadata(rec):
-    return {"mid": list(rec["mid"]), "bounds": list(rec["bounds"]), "conversion": CONVERSION_VERSION, "source_verified": True}
+    return {"mid": list(rec["mid"]), "bounds": list(rec["bounds"]), "conversion": rec["conversion"], "source_verified": True}
 
 
 def remove_legacy_notes(rec, notes):
@@ -238,13 +255,17 @@ def plan_locations(report):
             status, issue = "conflict", "More than one matching XML location."
         elif loc is None:
             status = "new"
+        elif loc.xml_source_id and loc.xml_source_data.get("conversion") != rec["conversion"]:
+            status, issue = "conflict", "Existing XML location uses a different coordinate system; it will not be overwritten."
         elif loc.xml_source_id and {k: v for k, v in loc.xml_source_data.items() if k != "source_verified"} != {k: v for k, v in source_metadata(rec).items() if k != "source_verified"}:
             status, issue = "conflict", "Existing XML source metadata differs from this export."
         elif not loc.xml_source_id and not (loc.notes == source_note(rec) or loc.notes.startswith(source_note(rec) + "\n")):
             status, issue = "conflict", "Existing location source notes do not match this export."
+        elif not loc.xml_source_id and rec["conversion"] != CONVERSION_VERSION:
+            status, issue = "conflict", "Legacy XML locations belong to the boom importer; choose Boom Parts or review the existing location."
         elif not loc.xml_source_id and (loc.sta, loc.bl, loc.wl) == ("", "", ""):
             status = "repair"
-        elif loc.xml_source_id and (loc.sta, loc.bl, loc.wl) == tuple(rec["boom"]):
+        elif loc.xml_source_id and (loc.sta, loc.bl, loc.wl) == tuple(rec["coordinates"]):
             status = "unchanged"
         else:
             status, issue = "conflict", "Existing coordinate values differ or were edited; they will not be overwritten."
@@ -259,15 +280,15 @@ def preview_locations(report):
     # Include all current locations for each part, not just rows in this upload.
     by_part = {}
     for loc in PartInstallation.objects.filter(part_id__in={rec["pn"] for rec, _, _, _ in plan}):
-        by_part.setdefault(loc.part_id, {})[loc.pk] = (loc.name, (loc.sta, loc.bl, loc.wl), None)
+        by_part.setdefault(loc.part_id, {})[loc.pk] = (loc.name, (loc.sta, loc.bl, loc.wl), None, loc.xml_source_data.get("conversion"))
     for index, (rec, loc, status, _) in enumerate(plan):
         if status != "conflict":
             group = by_part.setdefault(rec["pn"], {})
-            group[loc.pk if loc else ("new", index)] = (loc.name if loc else "DEFAULT", rec["boom"], rec)
+            group[loc.pk if loc else ("new", index)] = (loc.name if loc else "DEFAULT", rec["coordinates"], rec, rec["conversion"])
     for group in by_part.values():
         entries = list(group.values())
-        names = directional_names([entry[1] for entry in entries])
-        for (existing, _, rec), name in zip(entries, names):
+        names = names_in_reference_frame([entry[1] for entry in entries], [entry[3] for entry in entries])
+        for (existing, _, rec, _), name in zip(entries, names):
             if rec is not None:
                 rec["location_name"] = display_name(existing, name)
                 if name is None:
@@ -297,9 +318,9 @@ def import_records(report):
         part, created = Part.objects.get_or_create(part_number=rec["pn"], defaults={"description": rec["description"]})
         counts["parts"] += created
         affected_parts[part.pk] = part
-        sta, bl, wl = rec["boom"]
+        sta, bl, wl = rec["coordinates"]
         if status == "new":
-            loc = PartInstallation.objects.create(part=part, name=boom_location_name(rec), xml_source_id=source_key(rec),
+            loc = PartInstallation.objects.create(part=part, name=default_location_name(rec), xml_source_id=source_key(rec),
                 sta=sta, bl=bl, wl=wl, xml_source_data=source_metadata(rec))
             counts["locations"] += 1
         elif status == "repair":
@@ -308,7 +329,7 @@ def import_records(report):
             loc.xml_source_id = source_key(rec)
             loc.xml_source_data = source_metadata(rec)
             if loc.name == source_identity(rec):
-                loc.name = boom_location_name(rec)
+                loc.name = default_location_name(rec)
             loc.save(update_fields=["sta", "bl", "wl", "notes", "xml_source_id", "xml_source_data", "name"])
             counts["repaired"] += 1
         else:

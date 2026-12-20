@@ -63,10 +63,18 @@ def display_name(existing, calculated):
     return "DEFAULT" if is_generated(existing) else existing
 
 
+def names_in_reference_frame(points, versions):
+    """Do not compare known coordinates from different reference frames."""
+    if len({version for version in versions if version}) > 1:
+        return [None] * len(points)
+    return directional_names(points)
+
+
 def refresh_location_names(part):
     """Relabel after a complete save, without changing coordinates or notes."""
     locations = list(part.installations.order_by("pk"))
-    computed = directional_names([(loc.sta, loc.bl, loc.wl) for loc in locations])
+    computed = names_in_reference_frame([(loc.sta, loc.bl, loc.wl) for loc in locations],
+                                        [loc.xml_source_data.get("conversion") for loc in locations])
     changed = []
     for loc, name in zip(locations, computed):
         result = display_name(loc.name, name)

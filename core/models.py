@@ -108,15 +108,15 @@ class PartInstallation(models.Model):
        if not self.xml_source_data.get("source_verified"):
            return ""
        from django.conf import settings
-       from .parts_xml_import import boom_coordinates, CONVERSION_VERSION
+       from .parts_xml_import import coordinates_for_version, AIRPLANE_VERSION
        try:
-           matches = (self.xml_source_data.get("conversion") == CONVERSION_VERSION
-                      and (self.sta, self.bl, self.wl) == boom_coordinates(self.xml_source_data["mid"]))
+           version = self.xml_source_data["conversion"]
+           matches = (self.sta, self.bl, self.wl) == coordinates_for_version(self.xml_source_data["mid"], version)
        except (KeyError, TypeError, ValueError, OverflowError):
            matches = False
        if not matches:
            return "Verified XML source · location coordinates changed; review needed."
-       if settings.RM_BOOM_CONVERSION_VALIDATED:
+       if version == AIRPLANE_VERSION or settings.RM_BOOM_CONVERSION_VALIDATED:
            return "Verified XML location"
        return "Verified XML source · coordinate conversion provisional."
 

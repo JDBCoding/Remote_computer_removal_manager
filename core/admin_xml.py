@@ -17,6 +17,11 @@ TTL = 15 * 60
 
 
 class UploadForm(forms.Form):
+    coordinate_mode = forms.ChoiceField(
+        label="Part coordinate system", widget=forms.RadioSelect,
+        choices=[("airplane", "Airplane Parts — use XYZ midpoint directly"),
+                 ("boom", "Boom Parts — apply boom coordinate conversion")],
+    )
     xml_file = forms.FileField(label="SpreadsheetML XML file", widget=forms.ClearableFileInput(attrs={"accept": ".xml"}))
 
     def clean_xml_file(self):
@@ -47,6 +52,10 @@ def xml_import_view(model_admin, request):
 
     key = f"parts-xml:{request.user.pk}:{request.session.session_key}"
     state = cache.get(key)
+    # Invalidate uploads from before the coordinate selector was introduced.
+    if state and state.get("coordinate_mode") not in importer.COORDINATE_MODES:
+        cache.delete(key)
+        state = None
     context = {
         **model_admin.admin_site.each_context(request),
         "opts": model_admin.model._meta,
@@ -59,14 +68,15 @@ def xml_import_view(model_admin, request):
     if action == "upload":
         form = UploadForm(request.POST, request.FILES)
         context["upload_form"] = form
+        cache.delete(key)
+        state = None
         if form.is_valid():
-            cache.delete(key)
-            state = None
             try:
                 raw = form.cleaned_data["xml_file"].read(importer.MAX_BYTES + 1)
                 headers, _ = importer.read_rows(raw)
                 state = {"raw": raw, "headers": headers, "mapping": importer.detect(headers),
-                         "token": secrets.token_urlsafe(24), "reviewed": False}
+                         "token": secrets.token_urlsafe(24), "reviewed": False,
+                         "coordinate_mode": form.cleaned_data["coordinate_mode"]}
                 cache.set(key, state, TTL)
             except (ValueError, OverflowError) as exc:
                 form.add_error("xml_file", str(exc))
@@ -78,11 +88,11 @@ def xml_import_view(model_admin, request):
             cache.delete(key)
             return redirect("admin:core_part_changelist")
         if action == "confirm":
-            if not state["reviewed"] or (not settings.RM_BOOM_CONVERSION_VALIDATED and request.POST.get("coordinate_review") != "yes"):
-                messages.error(request, "Review the calculated boom coordinates and acknowledge the conversion before importing.")
+            if not state["reviewed"] or (state["coordinate_mode"] == "boom" and not settings.RM_BOOM_CONVERSION_VALIDATED and request.POST.get("coordinate_review") != "yes"):
+                messages.error(request, "Review the preview and, for provisional boom coordinates, acknowledge the conversion before importing.")
                 return redirect("admin:core_part_import_xml")
             try:
-                report = importer.analyze(state["raw"], state["mapping"])
+                report = importer.analyze(state["raw"], state["mapping"], coordinate_mode=state["coordinate_mode"])
                 if report["errors"] or not report["records"]:
                     raise ValueError("A nonempty, error-free preview is required.")
                 counts = importer.import_records(report)
@@ -90,7 +100,7 @@ def xml_import_view(model_admin, request):
                 messages.error(request, "Import failed. No changes were committed. Review the file and try again.")
                 return redirect("admin:core_part_import_xml")
             cache.delete(key)
-            messages.success(request, f"XML import complete: {counts['parts']} new parts, {counts['locations']} new boom locations, {counts['repaired']} previous XML locations corrected, {counts['unchanged']} unchanged, {counts['drawings']} new drawing references.")
+            messages.success(request, f"XML import complete: {counts['parts']} new parts, {counts['locations']} new {state['coordinate_mode']} locations, {counts['repaired']} previous XML locations corrected, {counts['unchanged']} unchanged, {counts['drawings']} new drawing references.")
             return redirect("admin:core_part_changelist")
 
     if state:
@@ -105,7 +115,7 @@ def xml_import_view(model_admin, request):
                 }
         if action != "preview" or form.is_valid():
             try:
-                report = importer.analyze(state["raw"], state["mapping"])
+                report = importer.analyze(state["raw"], state["mapping"], coordinate_mode=state["coordinate_mode"])
                 changes, conflicts = importer.preview_locations(report)
                 context.update(location_changes=changes, location_conflicts=conflicts[:50], conflict_count=len(conflicts))
                 state["reviewed"] = bool(report["records"]) and not report["errors"] and not conflicts
@@ -117,6 +127,7 @@ def xml_import_view(model_admin, request):
             state["token"] = secrets.token_urlsafe(24)
         cache.set(key, state, TTL)
         context.update(mapping_form=form, token=state["token"], report=report,
+                       coordinate_mode=state["coordinate_mode"],
                        sample=report["records"][:25] if report else [],
                        errors=report["errors"][:50] if report else [],
                        warnings=report["warnings"][:50] if report else [],

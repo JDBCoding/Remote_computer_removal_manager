@@ -24,7 +24,7 @@ class WorkspaceTests(TestCase):
         InstallationRequirement.objects.create(part=self.part, requirement_type="GEN_NOTE", note="Synthetic note")
         response = self.client.post(reverse("workspace"), self.data())
         self.assertEqual(response.status_code, 200)
-        self.assertIn({"type": "General Note", "note": "Synthetic note"},
+        self.assertIn({"type": "GENERAL NOTES", "note": "Synthetic note"},
                       response.context["rows"][0]["requirements"])
     def test_duplicate_operations_rejected(self):
         data = self.data(); data["operations"] = ["10","10"]

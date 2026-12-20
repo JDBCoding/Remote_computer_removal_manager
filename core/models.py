@@ -15,7 +15,7 @@ INSTALLATION_REQUIREMENTS = [
     ("RETEST", "RETEST"),
     ("DCMA", "DCMA"),
     ("OTHER", "OTHER"),
-    ("GEN_NOTE", "General Note")
+    ("GEN_NOTE", "GENERAL NOTES")
     
 ]
 

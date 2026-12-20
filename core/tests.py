@@ -8,6 +8,45 @@ class PartWorkflowTests(TestCase):
         self.part = Part.objects.create(part_number="TEST-001", description="Synthetic part")
         self.location = self.part.ensure_default_installation()
 
+    def test_home_navigation_groups_and_support_links(self):
+        from django.contrib.auth import get_user_model
+        from html.parser import HTMLParser
+
+        class NavLinks(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.in_nav = False
+                self.hrefs = []
+
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if tag == "nav":
+                    self.in_nav = True
+                if self.in_nav and tag == "a":
+                    self.hrefs.append(attrs.get("href"))
+
+            def handle_endtag(self, tag):
+                if tag == "nav":
+                    self.in_nav = False
+
+        for admin in (False, True):
+            if admin:
+                user = get_user_model().objects.create_superuser(
+                    username="nav-admin", password="test-password")
+                self.client.force_login(user)
+            else:
+                self.client.logout()
+            response = self.client.get(reverse("home"))
+            parser = NavLinks()
+            parser.feed(response.content.decode())
+            expected = [reverse("home"), reverse("home"), reverse("package_list"),
+                        reverse("workspace"), reverse("planning_request_create")]
+            if admin:
+                expected.append(reverse("software_updates"))
+            expected += [reverse("admin:index"), reverse("how_to_use"), reverse("contact")]
+            self.assertEqual(parser.hrefs, expected)
+            self.assertContains(response, 'aria-current="page"', count=1)
+
     def test_default_location_is_idempotent(self):
         self.assertEqual(self.location.pk, self.part.ensure_default_installation().pk)
         self.assertEqual(self.part.installations.count(), 1)

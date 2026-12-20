@@ -15,14 +15,20 @@
     <div class="rm-navbar-inner">
       <a class="rm-brand" href="{% url 'home' %}"><span class="rm-brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M5 34 24 5l19 29-19-8-19 8Z" stroke="currentColor" stroke-width="2.5"/><path d="M24 5v21M13 38h22M18 43h12" stroke="currentColor" stroke-width="2.5"/></svg></span><span>REMOVAL<span class="rm-brand-accent"> MANAGER</span><span class="rm-brand-caption">AIRCRAFT MANUFACTURING / SHOP REFERENCE</span></span></a>
       <div class="rm-nav-links">
-        <a href="{% url 'home' %}" {% if request.resolver_match.url_name == "home" %}aria-current="page"{% endif %}>Parts Control</a>
-        <a href="{% url 'package_list' %}" {% if request.resolver_match.url_name == "package_list" or request.resolver_match.url_name == "package_detail" or request.resolver_match.url_name == "package_create" or request.resolver_match.url_name == "package_edit" or request.resolver_match.url_name == "package_history" %}aria-current="page"{% endif %}>Removal Packages</a>
-        <a href="{% url 'workspace' %}" {% if request.resolver_match.url_name == 'workspace' or request.resolver_match.url_name == 'package_workspace' %}aria-current="page"{% endif %}>Removal Workspace</a>
-        <a href="{% url 'planning_request_create' %}" {% if request.resolver_match.url_name == "planning_request_create" %}aria-current="page"{% endif %}>Planning Requests</a>
-        <a href="{% url 'how_to_use' %}" {% if request.resolver_match.url_name == "how_to_use" %}aria-current="page"{% endif %}>Help</a>
-        <a href="{% url 'contact' %}" class="rm-contact-link" {% if request.resolver_match.url_name == "contact" %}aria-current="page"{% endif %}><span class="rm-contact-icon" aria-hidden="true">✉</span> Contact Me</a>
-        {% if request.user.is_superuser %}<a href="{% url 'software_updates' %}" {% if request.resolver_match.url_name == "software_updates" %}aria-current="page"{% endif %}>Software Updates</a>{% endif %}
-        <a href="{% url 'admin:index' %}">Admin</a>
+        <div class="rm-nav-group rm-nav-primary" role="group" aria-label="Work tools">
+          <a href="{% url 'home' %}" {% if request.resolver_match.url_name == "home" %}aria-current="page"{% endif %}>Parts Control</a>
+          <a href="{% url 'package_list' %}" {% if request.resolver_match.url_name == "package_list" or request.resolver_match.url_name == "package_detail" or request.resolver_match.url_name == "package_create" or request.resolver_match.url_name == "package_edit" or request.resolver_match.url_name == "package_history" %}aria-current="page"{% endif %}>Removal Packages</a>
+          <a href="{% url 'workspace' %}" {% if request.resolver_match.url_name == 'workspace' or request.resolver_match.url_name == 'package_workspace' %}aria-current="page"{% endif %}>Removal Workspace</a>
+          <a href="{% url 'planning_request_create' %}" {% if request.resolver_match.url_name == "planning_request_create" %}aria-current="page"{% endif %}>Planning Requests</a>
+        </div>
+        <div class="rm-nav-group rm-nav-management" role="group" aria-label="Administration">
+          {% if request.user.is_superuser %}<a href="{% url 'software_updates' %}" {% if request.resolver_match.url_name == "software_updates" %}aria-current="page"{% endif %}>Software Updates</a>{% endif %}
+          <a href="{% url 'admin:index' %}">Admin</a>
+        </div>
+        <div class="rm-nav-group rm-nav-support" role="group" aria-label="Support">
+          <a href="{% url 'how_to_use' %}" {% if request.resolver_match.url_name == "how_to_use" %}aria-current="page"{% endif %}>Help</a>
+          <a href="{% url 'contact' %}" {% if request.resolver_match.url_name == "contact" %}aria-current="page"{% endif %}>Contact Me</a>
+        </div>
       </div>
     </div>
   </nav>

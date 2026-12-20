@@ -86,6 +86,12 @@ def main():
             for width in (1440, 768, 390):
                 page.set_viewport_size({"width": width, "height": 900})
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Home horizontal overflow at {width}px"
+                links = page.locator(".rm-nav-links a")
+                assert links.all_text_contents()[-2:] == ["Help", "Contact Me"]
+                help_box = page.get_by_role("link", name="Help", exact=True).bounding_box()
+                contact_box = page.get_by_role("link", name="Contact Me", exact=True).bounding_box()
+                assert help_box and contact_box and help_box["x"] < contact_box["x"]
+                assert abs(help_box["y"] - contact_box["y"]) < 1, f"Support links not aligned at {width}px"
                 page.get_by_role("link", name="Contact Me").click()
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Feedback horizontal overflow at {width}px"
                 page.get_by_role("link", name="Return Home").click()

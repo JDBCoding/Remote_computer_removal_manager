@@ -39,3 +39,28 @@ class WorkspaceTests(TestCase):
         response = self.client.get(reverse("package_workspace", args=[package.pk]))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.context["initial"], [self.part.pk])
+
+    def test_workspace_search_and_navigation(self):
+        response = self.client.get(reverse("workspace"))
+        self.assertContains(response, "Search parts")
+        self.assertContains(response, "DEMO-001")
+        self.assertNotContains(response, ">Planning Requests</a>")
+
+    def test_transfer_has_no_preparation_gate(self):
+        response = self.client.post(reverse("workspace"), self.data())
+        self.assertContains(response, "Submit to Planning")
+        self.assertNotContains(response, 'id="prepared"')
+        self.assertNotContains(response, 'id="build-plan" disabled')
+        self.assertContains(response, "transfer-line")
+
+    def test_planning_handoff_uses_existing_operations(self):
+        response = self.client.post(reverse("planning_request_create"),
+                                    {**self.data(), "workspace": "1", "notes": "Synthetic handoff"})
+        self.assertContains(response, "Copy Message for Teams")
+        self.assertContains(response, "Open Email Draft")
+        self.assertContains(response, "New Removal Workspace")
+        message = response.context["planning_message"]
+        self.assertIn("OP: 10", message)
+        self.assertIn("OP: 11", message)
+        self.assertIn("Synthetic handoff", message)
+        self.assertEqual(message.count("Part: DEMO-001"), 2)

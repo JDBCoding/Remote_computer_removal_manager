@@ -1,72 +1,195 @@
 {% extends 'core/base.html' %}
 
 {% block content %}
+<section class="rm-howto-page rm-guide" id="guide-top" aria-labelledby="guide-title">
+  <header class="rm-form-header">
+    <div>
+      <h1 class="rm-form-title" id="guide-title">Removal Manager Help</h1>
+      <p class="rm-form-subtitle">A practical guide for mechanics, team leads, planning and application administrators.</p>
+    </div>
+  </header>
 
-<section class="rm-howto-page">
+  <section class="rm-form-panel rm-guide-intro" aria-labelledby="purpose">
+    <h2 id="purpose">What is Removal Manager?</h2>
+    <p>Removal Manager is a shared shop reference library. Its purpose is to reduce the time mechanics and team leads spend looking up part information, copying it into MeSCI and asking Planning to add installation data collects. Each time the team records a useful, accurate reference, the next person working the same or a similar job can benefit from it.</p>
+    <div class="rm-guide-flow" aria-label="Typical workflow">
+      <span>Find parts</span><span>Assign operations</span><span>QA opens operations</span><span>Transfer to MeSCI</span><span>Request data collects</span>
+    </div>
+    <p class="rm-guide-notice"><strong>Reference only.</strong> Removal Manager does not replace approved engineering documentation, MeSCI, QA or Planning. It does not authorize work, open operations, certify installation data or record inspection buyoff. Always confirm applicability against approved source documents.</p>
+  </section>
 
-    <header class="rm-form-header">
-        <div>
-            <div class="rm-form-kicker">User Guide</div>
-            <h1 class="rm-form-title">How To Use</h1>
-            <p class="rm-form-subtitle">
-                               Quick reference for using Removals Manager.
-            </p>
-        </div>
-    </header>
+  <nav class="rm-form-panel rm-guide-index" aria-label="Help topics">
+    <div>
+      <h2>Using the application</h2>
+      <a href="#parts">Find, add and edit parts</a>
+      <a href="#locations">Locations and drawings</a>
+      <a href="#requirements">Installation requirements</a>
+      <a href="#packages">Removal packages</a>
+      <a href="#workspace">Removal workspace and MeSCI</a>
+      <a href="#planning">Planning requests</a>
+      <a href="#feedback">Corrections and feedback</a>
+    </div>
+    <div>
+      <h2>Administrator guide</h2>
+      <a href="#admin">Accounts and data oversight</a>
+      <a href="#import">XML bulk import</a>
+      <a href="#review">Deletion review and feedback inbox</a>
+      <a href="#maintenance">Backups, email and software updates</a>
+      <a href="#handoff">Administrator handoff checklist</a>
+    </div>
+  </nav>
 
-    <section class="rm-form-panel">
-        <div class="rm-panel-title">Basic Workflow</div>
+  <div class="rm-guide-heading"><h2>Using the application</h2></div>
 
-        <div class="rm-howto-steps">
+  <section class="rm-form-panel rm-guide-section" id="parts">
+    <h3>Find, add and edit parts</h3>
+    <ol>
+      <li>Open <a href="{% url 'home' %}">Parts Control</a>. Search by part number, drawing number or description. Partial numbers and description keywords work; use <strong>Clear</strong> to return to the full index.</li>
+      <li>Select a result from the <strong>Select Part</strong> dropdown to see its description, notes, related packages, locations, reference drawings and installation requirements.</li>
+      <li>If the part is not in the library, choose <strong>Add Part</strong>. Enter the exact part number and a meaningful description, then add known locations, drawings and applicable requirements. Save the record. Search first to avoid creating a duplicate; an existing number directs you to its existing record.</li>
+      <li>Use <strong>Edit Part</strong> to correct or add information. Keep shared notes relevant to future work rather than recording job-specific execution or inspection data here.</li>
+    </ol>
+    <p>Parts are shared references. A correction can affect every package and future planning request that uses that part.</p>
+    <a class="btn btn-secondary" href="{% url 'home' %}">Open Parts Control</a>
+  </section>
 
-            <div class="rm-howto-step">
-                <div class="rm-step-number">01</div>
-                <div>
-                    <h2>Find a Part</h2>
-                    <p>Use the home page dropdown to select a part and review its description, location data, drawing,
-                        sheet, revision, and notes.</p>
-                </div>
-            </div>
+  <section class="rm-form-panel rm-guide-section" id="locations">
+    <h3>Installation locations and reference drawings</h3>
+    <p>One part number can be installed at multiple physical locations. Store each as its own installation location, not as a duplicate part record.</p>
+    <ul>
+      <li>Use <strong>+ Add Installation Location</strong> on a selected part, or edit its existing locations. Record the applicable three-point location: station (STA), butt line (BL) and water line (WL), using the correct coordinate system for that part.</li>
+      <li>For multiple locations with clear geometric relationships, the application calculates relative names such as Forward, Aft, Left, Right or combinations. A single location needs no directional label. Review ambiguous names and coordinates; leave unknown data blank rather than guessing.</li>
+      <li>Attach as many applicable drawing references as needed to each location using <strong>+ Add Additional DWG Ref</strong>. Record drawing number, sheet, revision and a useful drawing note when known. A drawing number on the details page opens the linked drawing search; it does not prove applicability.</li>
+      <li>Location notes are for useful human-entered reference information. Review added or removed drawings and locations before saving.</li>
+    </ul>
+    <p class="rm-guide-notice">For imported boom records, verify the boom coordinate conversion and drawing candidates against approved sources. A blank sheet, revision, coordinate or note means it has not been recorded, not that it is unnecessary.</p>
+  </section>
 
-            <div class="rm-howto-step">
-                <div class="rm-step-number">02</div>
-                <div>
-                    <h2>Add or Edit Parts</h2>
-                    <p>Use Add Part or Edit Part to update part data. Keep drawing, sheet, revision, and notes accurate
-                        for planning use.</p>
-                </div>
-            </div>
+  <section class="rm-form-panel rm-guide-section" id="requirements">
+    <h3>Installation requirements</h3>
+    <p>Installation requirements tell Planning what data collects or data blocks may be needed to reinstall a removed part. They belong to the part record, rather than a specific removal operation.</p>
+    <ol>
+      <li>Select the part and open <strong>Requirements</strong>, or use the requirements section of <strong>Edit Part</strong>.</li>
+      <li>Add each applicable type separately: Torque, Seal, Bond, HIRF, Finish, Retest, DCMA or Other.</li>
+      <li>Use the requirement note for relevant approved references or clarification. Edit or remove incorrect requirements, and save your changes.</li>
+      <li>Review applicability for the actual job. The planning message includes these requirement types and notes for each selected operation.</li>
+    </ol>
+    <p>No requirements listed means none have been recorded. It does not establish that no data collects are needed. Planning determines and adds the actual data collects using approved documentation.</p>
+  </section>
 
-            <div class="rm-howto-step">
-                <div class="rm-step-number">03</div>
-                <div>
-                    <h2>Manage Requirements</h2>
-                    <p>Add installation requirements like torque, seal, bond, HIRF, DCMA, or other notes tied to the
-                        selected part.  Using Pl, it's helpful for planning to add flagnotes of the requirement</p>
+  <section class="rm-form-panel rm-guide-section" id="packages">
+    <h3>Removal packages</h3>
+    <p>Packages are reusable collections of existing part records for recurring jobs or groups of related removals. They save the time of finding the same parts repeatedly without copying part data.</p>
+    <ol>
+      <li>Open <a href="{% url 'package_list' %}">Removal Packages</a>. Search by package name, keyword or part number.</li>
+      <li>Choose <strong>New Package</strong>, enter a descriptive name, searchable keywords and useful context, then select existing parts. Filter the list by part number or description and use <strong>Show selected only</strong> to check membership.</li>
+      <li>Save the package. Use <strong>Edit Package</strong> to maintain membership and <strong>Revision History</strong> to review earlier membership and notes. If another user edits it first, reload the latest version before resubmitting.</li>
+      <li>From the package detail page, choose <strong>Start Removal Workspace</strong> for MeSCI preparation or <strong>Build Planning Request</strong> to start with the package's part list. Remove inapplicable entries and add individual removals as needed.</li>
+    </ol>
+    <p>Packages are historical references, not approved removal lists or removal sequences. A package can include a part used in other packages; it does not duplicate the part record. Package history is not a snapshot of all part data.</p>
+    <a class="btn btn-secondary" href="{% url 'package_list' %}">Browse Removal Packages</a>
+  </section>
 
-                </div>
-            </div>
+  <section class="rm-form-panel rm-guide-section" id="workspace">
+    <h3>Removal Workspace and MeSCI transfer</h3>
+    <p>This is the bridge between the part library and MeSCI. Each physical part removal needs its own removal operation, including when several removals use the same part number.</p>
+    <ol>
+      <li>Open <a href="{% url 'workspace' %}">Removal Workspace</a>, either directly or from a package. Enter the removal log or job number.</li>
+      <li>Use <strong>+ Add removal</strong> to select each part, installation location and distinct operation number. If the same part is removed twice, add two entries and select the location for each. Enter operation numbers from the actual removal log; the application does not assign them automatically.</li>
+      <li>Select <strong>Open transfer workspace</strong>. Use <strong>Copy QA request</strong> and send it to QA through your approved communication process. For example: “Please open operations 10, 11, 12 on removal log 123456.” Wait for QA to confirm the operations are opened in MeSCI.</li>
+      <li>Use the individual <strong>Copy</strong> buttons to transfer the verified part information into the corresponding MeSCI fields, one field at a time. Review all applicable drawing references and enter job-specific information in MeSCI. Blank fields cannot be copied; complete missing data from approved sources.</li>
+      <li>Check <strong>I have prepared this operation in MeSCI</strong> only when you have manually prepared that operation. Use Previous, Next or the operation selector to move through the list. This is a progress marker, not work completion or QA signoff.</li>
+      <li>When all operations are prepared, add optional planning notes and select <strong>Build planning request</strong>.</li>
+    </ol>
+    <p class="rm-guide-notice">The workspace does not communicate directly with MeSCI. It cannot determine whether an operation is open or confirm what was pasted. Progress is temporary and resets when the page is closed or reloaded. Copy and verify information as you work.</p>
+    <a class="btn btn-secondary" href="{% url 'workspace' %}">Open Removal Workspace</a>
+  </section>
 
-            <div class="rm-howto-step">
-                <div class="rm-step-number">04</div>
-                <div>
-                    <h2>Reuse Removal Packages</h2>
-                    <p>Open <a href="{% url 'package_list' %}">Removal Packages</a> to find a collection by name, keyword or part number. Create and edit groupings from existing part records. Review the historical references, then choose Build Planning Request and enter the operations that apply. A package is not an approved removal sequence.</p>
-                </div>
-            </div>
+  <section class="rm-form-panel rm-guide-section" id="planning">
+    <h3>Planning requests</h3>
+    <p>Generate a clear request identifying the removal log or job, each part and its operation, and the installation requirements Planning should review for the corresponding data collects.</p>
+    <ol>
+      <li>Start from the completed workspace, from a package, or directly using <a href="{% url 'planning_request_create' %}">Planning Requests</a>.</li>
+      <li>When starting directly, enter the actual job number, select parts, fill in operation numbers and add separate entries for each removal. Remove any entries that do not apply and add general notes if necessary.</li>
+      <li>Select <strong>Build Planning Request</strong>. Review the generated message, including requirement notes and missing requirements, then choose <strong>Copy Message</strong>.</li>
+      <li>Paste the reviewed message into the approved Planning request channel. Planning uses the removal log and operation number to locate the correct operation in MeSCI and adds the applicable data collects.</li>
+    </ol>
+    <p>Generating a planning message does not send it, create data collects or permanently save a request history in this workflow. Keep required records in the approved system.</p>
+    <a class="btn btn-secondary" href="{% url 'planning_request_create' %}">Create Planning Request</a>
+  </section>
 
-            <div class="rm-howto-step">
-                <div class="rm-step-number">05</div>
-                <div>
-                    <h2>Create Planning Request</h2>
-                    <p>Select the needed parts, enter operation numbers, review the package, and generate the planning
-                        message.</p>
-                </div>
-            </div>
+  <section class="rm-form-panel rm-guide-section" id="feedback">
+    <h3>Corrections and software feedback</h3>
+    <ul>
+      <li>For incorrect part data, correct the shared record using its edit controls. If a part should be removed altogether, use <strong>Flag for Deletion</strong> and provide a reason. The record remains available and marked for review until an administrator makes a decision.</li>
+      <li>For a software problem, feature request or general feedback, open <a href="{% url 'contact' %}">Contact Me</a>. Pick a category, enter a subject and describe the issue. An optional reply address allows the administrator to follow up.</li>
+      <li>Feedback is saved in the application even if email is unavailable. Do not include restricted information, aircraft data, part or drawing identifiers, or credentials in the feedback form.</li>
+    </ul>
+  </section>
 
-        </div>
-    </section>
+  <div class="rm-guide-heading"><h2>Administrator guide</h2><p>For the designated application owner and authorized support personnel.</p></div>
 
+  <section class="rm-form-panel rm-guide-section" id="admin">
+    <h3>Accounts and data oversight</h3>
+    <p>The application currently allows mechanics to use the shared reference library without individual accounts. The Admin area and Software Updates are restricted to active superusers. Treat changes to shared records as controlled application data maintenance.</p>
+    <ul>
+      <li>Open <a href="{% url 'admin:index' %}">Admin</a> and sign in with your authorized administrator account. Under Users, manage administrator accounts; use individually assigned accounts, review access and disable obsolete accounts when personnel change. Standard staff status alone does not grant access in this build.</li>
+      <li>Under Core, <strong>Parts</strong> provides part descriptions, notes, requirements, deletion flags and installation records. <strong>Part installations</strong> provides the individual installation locations and their drawing references. Prefer the normal Parts Control editing screens for everyday updates.</li>
+      <li>Maintain the quality of the shared library, review incomplete or conflicting data, and ensure that location and drawing references are usable and applicable. Never treat administrative control as engineering approval.</li>
+    </ul>
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:index' %}">Open Administration</a>{% endif %}
+  </section>
+
+  <section class="rm-form-panel rm-guide-section" id="import">
+    <h3>XML bulk import — boom references</h3>
+    <p>The admin-only XML importer is intended to populate the reference library from the original supported SpreadsheetML export. It is not a generic aircraft-coordinate importer. No manual column rearrangement is required.</p>
+    <ol>
+      <li>First preserve a recoverable database backup and test new exports on an isolated database. Open <strong>Admin &gt; Parts &gt; Import XML</strong>, select the original XML file and choose <strong>Upload and preview</strong>.</li>
+      <li>Check the detected worksheet/header mappings. Review the part number, name, assembly references and coordinate-bound mappings; use <strong>Update preview</strong> if a mapping needs correction.</li>
+      <li>Review the counts, representative converted boom coordinates, location names and drawing candidates. Check examples against independently known approved references, including the correct coordinate system, units and signed directions. Resolve errors or conflicts before importing; do not suppress them.</li>
+      <li>Confirm only after the preview is acceptable and the necessary conversion review is complete. If the conversion has not been validated in host configuration, the importer requires a per-import review acknowledgement. Cancel if you cannot establish that the data is suitable.</li>
+      <li>After import, verify selected records in Parts Control, including multiple locations and their drawings. Add sheet, revision and installation requirements when established from approved documents.</li>
+    </ol>
+    <p>The importer treats the source XML as trusted geometry and converts its XYZ midpoints to boom STA, BL and WL before saving. Source identity and original bounds stay in internal metadata; ordinary location notes are not filled with raw XML data. Clear relative names are calculated automatically. Re-uploading the same export can identify matching locations and repair supported older imports without creating duplicates; conflicts block import to protect existing data. Existing descriptions and installation requirements are preserved. Drawing candidates do not establish drawing applicability.</p>
+    <p class="rm-guide-notice">Trust in the export is separate from validating the coordinate transformation. Only enable the host setting <code>RM_BOOM_CONVERSION_VALIDATED</code> after the designated administrator and applicable engineering authority have validated the conversion. The setting is not a QA buyoff or an approval to perform work.</p>
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_part_import_xml' %}">Open XML Import</a>{% endif %}
+  </section>
+
+  <section class="rm-form-panel rm-guide-section" id="review">
+    <h3>Deletion review and feedback inbox</h3>
+    <h4>Review deletion flags</h4>
+    <p>Open <strong>Admin &gt; Parts</strong> and use the deletion-flag filter to find pending records. Review the reason and associated locations, drawings, requirements and related packages. Correct the record or use <strong>Dismiss selected deletion flags</strong> when removal is not warranted. Only delete after the authorized review and backup process. An active package protects its linked part from hard deletion; reconcile the package membership first if deletion is approved.</p>
+    <h4>Handle software feedback</h4>
+    <p>Open <strong>Admin &gt; Feedback inbox</strong>. Filter messages by category, status or delivery status; read the original submission, add admin notes, and move feedback through New, Under review, In progress and Resolved. Original messages are read-only and cannot be added or deleted through the inbox. Failed or previously unconfigured emails can be retried one at a time using the admin action; check Sent Items first to avoid duplicates. A pending delivery may be uncertain and is not safe to blindly resend.</p>
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_softwarefeedback_changelist' %}">Open Feedback Inbox</a>{% endif %}
+  </section>
+
+  <section class="rm-form-panel rm-guide-section" id="maintenance">
+    <h3>Backups, email and software updates</h3>
+    <h4>Host and database</h4>
+    <p>Keep the persistent shop database and host configuration separate from application binaries. The launcher writes backups at startup, before applicable migrations and hourly while running, in the data directory's backups folder. Confirm the actual data directory, check that backups are current and recoverable, and maintain an approved independently protected copy. Use a separate test database for new builds. To request an additional backup from a source-code host, run <code>python run_removal_manager.py --backup</code> with the same approved data-directory configuration; confirm the backup destination and result. Never overwrite a populated database or copy a running SQLite database as an ad hoc backup.</p>
+    <h4>Email and delivery</h4>
+    <p>Feedback is stored locally regardless of email status. Notifications are optional. The feedback recipient is set by <code>RM_FEEDBACK_EMAIL</code>. The host supports approved SMTP relay settings or, on Windows, the configured classic Outlook profile using <code>RM_FEEDBACK_TRANSPORT=outlook</code>. Outlook delivery runs under the host's Windows account and may not work under an unattended server identity. For approved server deployment, confirm the supported mail transport with the hosting team. Deletion-review notifications have a separate approved SMTP recipient (<code>RM_REVIEW_EMAIL</code>) and are checked by the host in the background. Configure both recipients and the transport in the authorized host environment configuration, not in source code. Test delivery, monitor both queues and transfer notification ownership when the application owner changes.</p>
+    <h4>Updates and deployment</h4>
+    <p><strong>Software Updates</strong> shows the installed version and available release information if online checking has been approved and enabled. It does not download or install an update. Review the release, test on a copy of the data, stop the host, verify the backup and use the approved distribution process. Retain the previous release and matching backup for recovery; reconcile any new records before restoring. Do not expose the application outside the approved network or bypass corporate deployment and security requirements.</p>
+    <p>For implementation details, consult the repository's <code>HOST-SETUP.md</code> and <code>UPDATE-PROCESS.md</code>. Server deployment is subject to organizational approval; this guide does not imply production approval.</p>
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'software_updates' %}">Open Software Updates</a>{% endif %}
+  </section>
+
+  <section class="rm-form-panel rm-guide-section" id="handoff">
+    <h3>Administrator handoff checklist</h3>
+    <p>Before transferring responsibility to another application owner, walk through these items together and record completion in your approved support documentation.</p>
+    <ul class="rm-guide-checklist">
+      <li>Confirm application ownership, approved hosting and support escalation contacts.</li>
+      <li>Transfer authorized superuser access and review or disable accounts no longer needed.</li>
+      <li>Document the actual host, data directory, database, configuration, installed release and approved access URL.</li>
+      <li>Verify scheduled backups, protected backup copies and a successful restoration using isolated data.</li>
+      <li>Review approved XML sources, conversion validation evidence, import procedures and unresolved reference-data issues.</li>
+      <li>Confirm notification routing, the Feedback inbox and outstanding deletion requests.</li>
+      <li>Review the release process, test environment and rollback procedure.</li>
+      <li>Walk through a synthetic part, removal workspace, QA request and Planning message with the incoming owner. Confirm they know where to find approved engineering sources and how to escalate a problem.</li>
+    </ul>
+  </section>
+  <p class="rm-guide-back"><a href="#guide-top">Back to top</a></p>
 </section>
-
 {% endblock %}

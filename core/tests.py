@@ -612,3 +612,27 @@ class PackageMigrationTests(TransactionTestCase):
         finally:
             latest = MigrationExecutor(connection)
             latest.migrate(latest.loader.graph.leaf_nodes())
+
+
+class HelpGuideTests(TestCase):
+    def test_help_documents_user_and_admin_workflows(self):
+        response = self.client.get(reverse("how_to_use"))
+        self.assertEqual(response.status_code, 200)
+        for section in ("parts", "locations", "requirements", "packages",
+                        "workspace", "planning", "feedback", "admin",
+                        "import", "review", "maintenance", "handoff"):
+            self.assertContains(response, f'id="{section}"', count=1)
+            self.assertContains(response, f'href="#{section}"', count=1)
+        self.assertContains(response, "Administrator handoff checklist")
+        self.assertContains(response, "does not communicate directly with MeSCI")
+        self.assertNotContains(response, "Open XML Import")
+
+    def test_administrator_help_has_direct_management_links(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_superuser(
+            username="guide-admin", password="test-password")
+        self.client.force_login(user)
+        response = self.client.get(reverse("how_to_use"))
+        self.assertContains(response, "Open XML Import")
+        self.assertContains(response, reverse("admin:core_part_import_xml"))
+        self.assertContains(response, reverse("admin:core_softwarefeedback_changelist"))

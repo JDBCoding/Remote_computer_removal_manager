@@ -96,6 +96,15 @@ def main():
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Feedback horizontal overflow at {width}px"
                 page.get_by_role("link", name="Return Home").click()
             page.set_viewport_size({"width": 1440, "height": 900})
+            page.get_by_role("link", name="Help", exact=True).click()
+            expect(page.get_by_role("heading", name="Removal Manager Help")).to_be_visible()
+            for width in (1440, 768, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Guide horizontal overflow at {width}px"
+            page.get_by_role("link", name="Administrator handoff checklist", exact=True).click()
+            assert page.url.endswith("#handoff")
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.get_by_role("link", name="Parts Control", exact=True).click()
             # Create and search a reusable package from the real browser.
             page.get_by_role("link", name="Removal Packages", exact=True).click()
             page.get_by_role("link", name="+ New Package").click()

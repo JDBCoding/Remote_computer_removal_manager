@@ -554,10 +554,18 @@ class PackageMigrationTests(TransactionTestCase):
             old_part = old.get_model("core", "Part").objects.create(part_number="MIGRATION-001", description="SYNTHETIC")
             old.get_model("core", "PartInstallation").objects.create(part_id=old_part.pk, name="SYNTHETIC")
             MigrationExecutor(connection).migrate(current)
-            from core.models import RemovalPackage
-            part = Part.objects.get(pk="MIGRATION-001")
+            historical = MigrationExecutor(connection).loader.project_state(current).apps
+            part = historical.get_model("core", "Part").objects.get(pk="MIGRATION-001")
             self.assertEqual(part.description, "SYNTHETIC")
             self.assertEqual(part.installations.get().name, "SYNTHETIC")
-            self.assertEqual(RemovalPackage.objects.count(), 0)
+            self.assertEqual(historical.get_model("core", "RemovalPackage").objects.count(), 0)
+            # Upgrade the same existing records through all subsequent migrations.
+            latest = MigrationExecutor(connection)
+            latest.migrate(latest.loader.graph.leaf_nodes())
+            part = Part.objects.get(pk="MIGRATION-001")
+            self.assertEqual(part.installations.get().name, "SYNTHETIC")
+            self.assertIsNone(part.installations.get().xml_source_id)
+            self.assertEqual(part.installations.get().xml_source_data, {})
         finally:
-            MigrationExecutor(connection).migrate(current)
+            latest = MigrationExecutor(connection)
+            latest.migrate(latest.loader.graph.leaf_nodes())

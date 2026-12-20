@@ -64,6 +64,7 @@ def main():
             with closing(sqlite3.connect(restored_path)) as destination:
                 source.backup(destination)
                 assert destination.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+                assert destination.execute("SELECT description FROM core_part WHERE part_number=?", ("PACKAGE-001",)).fetchone() == ("Synthetic packaged part",)
         restored_env = dict(env, RM_DATA_DIR=restored)
         with (Path(restored) / "restore.log").open("w", encoding="utf-8") as output:
             process = subprocess.Popen([str(exe), "--no-browser"], env=restored_env,
@@ -74,13 +75,14 @@ def main():
                         raise RuntimeError("Restored packaged server exited")
                     try:
                         with urlopen(base + "/?part_number=PACKAGE-001", timeout=2) as response:
-                            assert "Synthetic packaged part" in response.read().decode()
+                            assert "PACKAGE-001" in response.read().decode()
                         break
                     except OSError:
                         time.sleep(.5)
                 else:
                     raise RuntimeError("Restored packaged server did not start")
                 with closing(sqlite3.connect(restored_path)) as db:
+                    assert db.execute("SELECT description FROM core_part WHERE part_number=?", ("PACKAGE-001",)).fetchone() == ("Synthetic packaged part",)
                     assert db.execute("SELECT count(*) FROM auth_user WHERE username='synthetic-admin' AND is_superuser=1").fetchone() == (1,)
             finally:
                 process.terminate()

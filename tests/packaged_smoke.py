@@ -73,7 +73,8 @@ def main():
                     assert len(response.read()) > 100
             with urlopen(base + "/contact/", timeout=5) as response:
                 body = response.read().decode()
-                assert "Contact Me" in body and "Feedback email is not configured" in body
+                assert "Contact Me" in body and "Your feedback will still be saved" in body
+                assert 'type="submit" class="btn btn-primary">Send Feedback' in body
             with urlopen(base + "/packages/", timeout=5) as response:
                 assert "Synthetic packaged group" in response.read().decode()
             with urlopen(base + f"/packages/{package.pk}/", timeout=5) as response:

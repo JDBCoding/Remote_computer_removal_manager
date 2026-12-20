@@ -1,4 +1,4 @@
-"""Contact form: email software feedback only through an explicitly configured relay."""
+"""Store software feedback locally and email it through an explicitly configured relay."""
 import logging
 import os
 import time
@@ -8,15 +8,14 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage, get_connection
 from django.core.validators import validate_email
+from django.db import DatabaseError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from .models import SoftwareFeedback
+
 logger = logging.getLogger(__name__)
-CATEGORIES = (
-    ("bug", "Something isn't working"),
-    ("idea", "Improvement or feature idea"),
-    ("other", "General feedback"),
-)
+CATEGORIES = SoftwareFeedback.CATEGORY_CHOICES
 
 
 class FeedbackForm(forms.Form):
@@ -47,6 +46,26 @@ def feedback_configuration():
     return host, port, sender, recipient
 
 
+def send_feedback_email(feedback, config):
+    host, port, sender, recipient = config
+    body = (f"Feedback ID: {feedback.pk}\n"
+            f"Feedback type: {feedback.get_category_display()}\n"
+            f"Subject: {feedback.subject}\n\n"
+            f"{feedback.message}")
+    if feedback.reply_email:
+        body += f"\n\nReply email: {feedback.reply_email}"
+    with get_connection(backend="django.core.mail.backends.smtp.EmailBackend",
+                        host=host, port=port,
+                        username=os.getenv("RM_SMTP_USER", ""),
+                        password=os.getenv("RM_SMTP_PASSWORD", ""),
+                        use_tls=True, timeout=10) as connection:
+        email = EmailMessage("Removal Manager: software feedback", body, sender,
+                             [recipient], connection=connection,
+                             reply_to=[feedback.reply_email] if feedback.reply_email else None)
+        if email.send() != 1:
+            raise OSError("Feedback delivery did not complete")
+
+
 @require_http_methods(["GET", "POST"])
 def contact(request):
     config = feedback_configuration()
@@ -54,47 +73,39 @@ def contact(request):
     error = ""
     status = 200
     if request.method == "POST":
-        if config is None:
-            error = "Feedback email is not configured on this installation."
-            status = 503
-        elif form.is_valid():
-            # A small per-session cooldown prevents accidental repeat sends.
-            # Keep the host restricted to the approved shop network.
-            last_sent = request.session.get("feedback_sent_at", 0)
-            if time.time() - last_sent < 30:
-                error = "Please wait 30 seconds before sending another message."
-                status = 429
-            else:
-                host, port, sender, recipient = config
-                data = form.cleaned_data
-                category = dict(CATEGORIES)[data["category"]]
-                # Use a fixed header and configured recipient. User text is plain-text body only.
-                body = (f"Feedback type: {category}\n"
-                        f"Subject: {data['subject']}\n\n"
-                        f"{data['message']}")
-                if data["reply_email"]:
-                    body += f"\n\nReply email: {data['reply_email']}"
-                try:
-                    with get_connection(backend="django.core.mail.backends.smtp.EmailBackend",
-                                        host=host, port=port,
-                                        username=os.getenv("RM_SMTP_USER", ""),
-                                        password=os.getenv("RM_SMTP_PASSWORD", ""),
-                                        use_tls=True, timeout=10) as connection:
-                        email = EmailMessage("Removal Manager: software feedback", body, sender,
-                                             [recipient], connection=connection,
-                                             reply_to=[data["reply_email"]] if data["reply_email"] else None)
-                        if email.send() != 1:
-                            raise OSError("Feedback delivery did not complete")
-                except (OSError, ValueError):
-                    # Do not log addresses or submitted content.
-                    logger.warning("Software feedback delivery failed.")
-                    error = "Your message was not sent. Please try again later."
-                    status = 503
-                else:
-                    request.session["feedback_sent_at"] = time.time()
-                    messages.success(request, "Your feedback was sent. Thank you!")
-                    return redirect("contact")
-        else:
+        if not form.is_valid():
             status = 400
+        # Preserve the per-session cooldown for accidental repeat submissions.
+        elif time.time() - request.session.get("feedback_sent_at", 0) < 30:
+            error = "Please wait 30 seconds before sending another message."
+            status = 429
+        else:
+            # Save first. Email availability must never prevent local feedback collection.
+            try:
+                feedback = SoftwareFeedback.objects.create(
+                    **form.cleaned_data, email_status="pending" if config else "not_configured")
+            except DatabaseError:
+                logger.warning("Software feedback could not be saved.")
+                error = "Your feedback could not be saved. Please try again later."
+                status = 503
+            else:
+                request.session["feedback_sent_at"] = time.time()
+                if not config:
+                    messages.success(request, f"Your feedback was saved (#{feedback.pk}). Thank you!")
+                else:
+                    try:
+                        send_feedback_email(feedback, config)
+                    except (OSError, ValueError):
+                        logger.warning("Software feedback email delivery failed.")
+                        email_status = "failed"
+                        messages.warning(request, f"Your feedback was saved (#{feedback.pk}), but the email could not be sent. No need to submit again.")
+                    else:
+                        email_status = "sent"
+                        messages.success(request, f"Your feedback was saved and emailed (#{feedback.pk}). Thank you!")
+                    try:
+                        SoftwareFeedback.objects.filter(pk=feedback.pk).update(email_status=email_status)
+                    except DatabaseError:
+                        logger.warning("Software feedback email status could not be recorded.")
+                return redirect("contact")
     return render(request, "core/contact.html",
                   {"form": form, "feedback_available": config is not None, "error": error}, status=status)

@@ -6,7 +6,7 @@ def superuser_only(request):
 
 
 admin.site.has_permission = superuser_only
-from .models import Part, PartInstallation, DrawingReference, InstallationRequirement
+from .models import Part, PartInstallation, DrawingReference, InstallationRequirement, SoftwareFeedback
 
 
 class RequirementInline(admin.TabularInline):
@@ -45,3 +45,22 @@ class LocationAdmin(admin.ModelAdmin):
     list_display = ("part", "name", "sta", "bl", "wl")
     search_fields = ("part__part_number", "name")
     inlines = [DrawingInline]
+
+
+@admin.register(SoftwareFeedback)
+class SoftwareFeedbackAdmin(admin.ModelAdmin):
+    list_display = ("id", "subject", "category", "status", "email_status", "created_at")
+    list_filter = ("status", "category", "email_status", "created_at")
+    search_fields = ("subject", "message", "reply_email")
+    readonly_fields = ("category", "subject", "message", "reply_email", "email_status", "created_at")
+    fields = ("category", "subject", "message", "reply_email", "created_at", "email_status", "status", "admin_notes")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        # Do not overwrite a delivery status that may have changed since the form opened.
+        obj.save(update_fields=["status", "admin_notes"])

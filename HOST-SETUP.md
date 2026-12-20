@@ -18,10 +18,14 @@ This is a development test package, not an approved production release.
 
 Email and update checks are optional and require approved configuration. No real email or internal network validation is included in CI. Automatic update installation and rollback are not yet implemented.
 
-## Contact Me (optional)
-The Contact Me link accepts software bug reports, feature ideas and general feedback.
-It uses the same approved TLS SMTP relay configuration as deletion-review mail, but a separate
-recipient. There is no default recipient and no email is sent unless explicitly configured.
+## Contact Me and feedback inbox
+The Contact Me link accepts software bug reports, feature ideas and general feedback. Every valid
+submission is saved to the shop database, even when email is not configured or cannot be delivered.
+An active superuser can open Admin > Feedback inbox (or the Feedback Inbox button on the Contact Me page)
+to review messages, filter by category or delivery status, add notes and track New, Under review,
+In progress and Resolved feedback. Original submissions are read-only in the inbox.
+Optional email notifications use the same approved TLS SMTP relay configuration as deletion-review mail,
+but a separate recipient. There is no default recipient and no email is sent unless explicitly configured.
 
 For authorized on-site testing, set these environment variables before launching the host:
 ```powershell
@@ -34,8 +38,11 @@ $env:RM_FEEDBACK_EMAIL = "<your approved recipient address>"
 Use only approved internal routing and synthetic feedback during testing. Do not put credentials,
 aircraft data, part or drawing identifiers, or other restricted information into feedback.
 The form sends plain-text feedback to the fixed configured recipient; it cannot send attachments
-or change the recipient. If email is unavailable, the form explains the failure and preserves the
-entered text. Real delivery requires authorized on-site validation.
+or change the recipient. The inbox records whether the email was sent, failed, or was not configured.
+Pending indicates that delivery was in progress or its final outcome could not be recorded. Email failures
+are not automatically retried; the feedback remains available in the inbox. Real delivery requires authorized
+on-site validation. Migration 0005 adds a feedback table; the launcher backs up a compatible existing database
+before applying it. Test using isolated synthetic data before deployment.
 
 ## Removal Packages
 This build adds three package tables through migration 0004. The launcher creates a

@@ -12,7 +12,7 @@ def main():
     sys.path.insert(0, os.getcwd())
     import django
     django.setup()
-    from core.models import Part, InstallationRequirement, RemovalPackage
+    from core.models import Part, InstallationRequirement, RemovalPackage, SoftwareFeedback
     from playwright.sync_api import sync_playwright, expect
     part = Part.objects.create(part_number="BROWSER-001", description="Synthetic browser part")
     second = Part.objects.create(part_number="BROWSER-002", description="Synthetic second part")
@@ -76,8 +76,13 @@ def main():
             expect(page.get_by_role("link", name="Contact Me")).to_be_visible()
             page.get_by_role("link", name="Contact Me").click()
             expect(page.get_by_role("heading", name="Contact Me")).to_be_visible()
-            expect(page.get_by_role("button", name="Send Feedback")).to_be_disabled()
-            expect(page.get_by_text("Feedback email is not configured")).to_be_visible()
+            expect(page.get_by_role("button", name="Send Feedback")).to_be_enabled()
+            expect(page.get_by_text("Your feedback will still be saved", exact=False)).to_be_visible()
+            page.get_by_label("Subject", exact=True).fill("Synthetic browser feedback")
+            page.get_by_label("What would you like us to know?").fill("Synthetic feedback message")
+            page.get_by_role("button", name="Send Feedback").click()
+            expect(page.get_by_text("Your feedback was saved", exact=False)).to_be_visible()
+            assert SoftwareFeedback.objects.filter(subject="Synthetic browser feedback", email_status="not_configured").count() == 1
             page.get_by_role("link", name="Return Home").click()
             for width in (1440, 768, 390):
                 page.set_viewport_size({"width": width, "height": 900})

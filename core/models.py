@@ -195,3 +195,40 @@ class RemovalPackageRevision(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["package", "number"], name="unique_removal_package_revision"),
         ]
+
+
+class SoftwareFeedback(models.Model):
+    """Software-only feedback retained in the local shop database."""
+    CATEGORY_CHOICES = (
+        ("bug", "Something isn't working"),
+        ("idea", "Improvement or feature idea"),
+        ("other", "General feedback"),
+    )
+    STATUS_CHOICES = (
+        ("new", "New"),
+        ("review", "Under review"),
+        ("progress", "In progress"),
+        ("resolved", "Resolved"),
+    )
+    EMAIL_CHOICES = (
+        ("not_configured", "Not configured"),
+        ("pending", "Pending"),
+        ("sent", "Sent"),
+        ("failed", "Failed"),
+    )
+    category = models.CharField(max_length=10, choices=CATEGORY_CHOICES)
+    subject = models.CharField(max_length=120)
+    message = models.TextField(max_length=2000)
+    reply_email = models.EmailField(blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default="new")
+    admin_notes = models.TextField(blank=True, max_length=2000)
+    email_status = models.CharField(max_length=16, choices=EMAIL_CHOICES, default="not_configured")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = "software feedback"
+        verbose_name_plural = "Feedback inbox"
+
+    def __str__(self):
+        return f"Feedback #{self.pk}: {self.subject}"

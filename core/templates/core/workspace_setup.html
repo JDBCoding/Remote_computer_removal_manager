@@ -41,7 +41,16 @@
  function append(number = "") {
    const row = document.createElement("div"); row.className = "rm-requirement-editor rm-form-grid rm-form-grid-2";
    const part = document.createElement("select"); part.name = "parts"; part.className = "form-select"; part.required = true;
-   option(part, "", "Select a part"); catalog.forEach(p => option(part, p.number, p.number + " — " + p.description)); part.value = number;
+   const search = document.createElement("input"); search.type = "search"; search.className = "form-control"; search.placeholder = "Part number or description";
+   function filterParts(selected) {
+     const query = search.value.trim().toLowerCase();
+     part.replaceChildren(); option(part, "", "Select a part");
+     catalog.filter(p => p.number === selected || (p.number + " " + p.description).toLowerCase().includes(query))
+       .forEach(p => option(part, p.number, p.number + " — " + p.description));
+     part.value = selected;
+   }
+   filterParts(number);
+   search.addEventListener("input", () => filterParts(part.value));
    const op = document.createElement("input"); op.name = "operations"; op.className = "form-control"; op.maxLength = 10; op.required = true;
    const loc = document.createElement("select"); loc.name = "locations"; loc.className = "form-select";
    function locations() {
@@ -52,7 +61,7 @@
      if (list.length === 1) loc.value = list[0].id;
    }
    part.addEventListener("change", locations); locations();
-   field(row, "Part number", part); field(row, "Operation number", op); field(row, "Installation location", loc);
+   field(row, "Search parts", search); field(row, "Part number", part); field(row, "Operation number", op); field(row, "Installation location", loc);
    const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-secondary remove-row"; remove.textContent = "Remove entry";
    remove.addEventListener("click", () => { row.remove(); refresh(); }); row.append(remove); entries.append(row); refresh();
  }

@@ -51,7 +51,7 @@ def package_list(request):
                                    | Q(description__icontains=query)
                                    | Q(parts__part_number__icontains=query)
                                    | Q(parts__description__icontains=query)).distinct()
-    page = Paginator(packages, 24).get_page(request.GET.get("page"))
+    page = Paginator(packages.order_by("name", "pk"), 24).get_page(request.GET.get("page"))
     return render(request, "core/package_list.html", {"packages": page, "query": query})
 
 

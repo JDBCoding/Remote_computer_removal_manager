@@ -351,6 +351,19 @@ class RemovalPackageTests(TestCase):
             self.assertEqual(response.context["packages"][0].part_count, 2)
         self.assertEqual(list(self.client.get(reverse("package_list"), {"q": "alternative"}).context["packages"]), [second])
 
+    def test_package_pagination_has_stable_order(self):
+        import warnings
+        from django.core.paginator import UnorderedObjectListWarning
+        names = [f"Synthetic group {i:02}" for i in range(25)]
+        for name in reversed(names):
+            self.create_package(name=name, parts=[self.a.pk])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UnorderedObjectListWarning)
+            page1 = self.client.get(reverse("package_list"), {"q": "fixture"}).context["packages"]
+            page2 = self.client.get(reverse("package_list"), {"q": "fixture", "page": 2}).context["packages"]
+        self.assertEqual([item.name for item in page1], names[:24])
+        self.assertEqual([item.name for item in page2], names[24:])
+
     def test_no_empty_unknown_or_duplicate_name_package(self):
         first = self.create_package()
         for data in ({"name": "Empty", "parts": []}, {"name": "Unknown", "parts": ["DOES-NOT-EXIST"]},

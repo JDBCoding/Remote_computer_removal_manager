@@ -359,6 +359,48 @@ class FeedbackTests(TestCase):
                 self.assertIsNone(feedback_configuration())
 
 
+    def test_outlook_transport_uses_fixed_recipient_and_json_stdin(self):
+        import json
+        from unittest.mock import patch
+        from core.models import SoftwareFeedback
+        from subprocess import CompletedProcess
+        with patch.dict("os.environ", dict(self.config, RM_FEEDBACK_TRANSPORT="outlook")), patch("core.feedback.sys.platform", "win32"), patch("core.feedback.subprocess.run", return_value=CompletedProcess([], 0)) as run:
+            response = self.client.post(reverse("contact"), dict(self.payload, message="Synthetic café; $() ` test", recipient="other@example.invalid"), follow=True)
+            self.assertContains(response, "Your feedback was saved and emailed")
+            self.assertEqual(SoftwareFeedback.objects.get().email_status, "sent")
+            args, kwargs = run.call_args
+            data = json.loads(kwargs["input"])
+            self.assertEqual(data["recipient"], self.config["RM_FEEDBACK_EMAIL"])
+            self.assertIn("Synthetic café; $() ` test", data["body"])
+            self.assertNotIn(data["body"], args[0])
+            self.assertEqual(kwargs["timeout"], 30)
+
+    def test_outlook_timeout_preserves_feedback_as_pending(self):
+        from unittest.mock import patch
+        from subprocess import TimeoutExpired
+        from core.models import SoftwareFeedback
+        with patch.dict("os.environ", dict(self.config, RM_FEEDBACK_TRANSPORT="outlook")), patch("core.feedback.sys.platform", "win32"), patch("core.feedback.subprocess.run", side_effect=TimeoutExpired("synthetic", 30)):
+            response = self.client.post(reverse("contact"), self.payload, follow=True)
+            self.assertContains(response, "email submission could not be confirmed")
+            self.assertEqual(SoftwareFeedback.objects.get().email_status, "pending")
+
+    def test_admin_retry_only_unsent_feedback(self):
+        from unittest.mock import patch
+        from django.contrib.auth import get_user_model
+        from core.models import SoftwareFeedback
+        feedback = SoftwareFeedback.objects.create(**self.payload)
+        user = get_user_model().objects.create_superuser(username="retry-admin", password="synthetic-only")
+        self.client.force_login(user)
+        inbox = reverse("admin:core_softwarefeedback_changelist")
+        data = {"action": "retry_feedback_email", "_selected_action": [feedback.pk], "index": 0}
+        with patch.dict("os.environ", self.config), patch("core.admin.send_feedback_email") as send:
+            self.assertEqual(self.client.post(inbox, data).status_code, 302)
+            feedback.refresh_from_db()
+            self.assertEqual(feedback.email_status, "sent")
+            self.client.post(inbox, data)
+            send.assert_called_once()
+
+
 class RemovalPackageTests(TestCase):
     def setUp(self):
         from core.models import RemovalPackage

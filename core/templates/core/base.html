@@ -18,8 +18,7 @@
         <div class="rm-nav-group rm-nav-primary" role="group" aria-label="Work tools">
           <a href="{% url 'home' %}" {% if request.resolver_match.url_name == "home" %}aria-current="page"{% endif %}>Parts Control</a>
           <a href="{% url 'package_list' %}" {% if request.resolver_match.url_name == "package_list" or request.resolver_match.url_name == "package_detail" or request.resolver_match.url_name == "package_create" or request.resolver_match.url_name == "package_edit" or request.resolver_match.url_name == "package_history" %}aria-current="page"{% endif %}>Removal Packages</a>
-          <a href="{% url 'workspace' %}" {% if request.resolver_match.url_name == 'workspace' or request.resolver_match.url_name == 'package_workspace' %}aria-current="page"{% endif %}>Removal Workspace</a>
-          <a href="{% url 'planning_request_create' %}" {% if request.resolver_match.url_name == "planning_request_create" %}aria-current="page"{% endif %}>Planning Requests</a>
+          <a href="{% url 'workspace' %}" {% if request.resolver_match.url_name == 'workspace' or request.resolver_match.url_name == 'package_workspace' or request.resolver_match.url_name == 'planning_request_create' %}aria-current="page"{% endif %}>Removal Workspace</a>
         </div>
         <div class="rm-nav-group rm-nav-management" role="group" aria-label="Administration">
           {% if request.user.is_superuser %}<a href="{% url 'software_updates' %}" {% if request.resolver_match.url_name == "software_updates" %}aria-current="page"{% endif %}>Software Updates</a>{% endif %}

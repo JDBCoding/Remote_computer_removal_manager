@@ -1,21 +1,21 @@
 {% extends "core/base.html" %}
 {% block content %}
 <section class="rm-form-page">
-<header class="rm-form-header"><div><div class="rm-form-kicker">Operations preparation / 02</div><h1 class="rm-form-title">MeSCI Transfer</h1><p class="rm-form-subtitle">Removal log {{ log }} · {{ rows|length }} operations</p></div></header>
+<header class="rm-form-header"><div><div class="rm-form-kicker">Operations preparation / 02</div><h1 class="rm-form-title">MESCI Transfer</h1><p class="rm-form-subtitle">Removal log {{ log }} · {{ rows|length }} operations</p></div></header>
 <section class="rm-form-panel">
 <div class="rm-panel-title">QA opening request</div>
 <textarea id="qa-text" class="form-control" readonly rows="2">{{ qa_request }}</textarea>
 <button type="button" class="btn btn-secondary" id="copy-qa">Copy QA request</button>
-<p>Confirm QA has opened the operations in MeSCI before entering data. This workspace cannot open or verify operations.</p>
+<p>Confirm QA has opened the operations in MESCI before entering data. This workspace cannot open or verify operations.</p>
 </section>
 <section class="rm-form-panel">
 <div class="rm-panel-title" id="progress" aria-live="polite"></div>
 <div class="rm-action-row"><button type="button" class="btn btn-secondary" id="previous">Previous</button><select id="jump" class="form-select" aria-label="Choose operation"></select><button type="button" class="btn btn-secondary" id="next">Next</button></div>
 <h2 id="part-heading"></h2><p id="location"></p><p id="flag" role="alert"></p>
 <div id="transfer-fields"></div>
-<p>Blank values are not recorded. Verify against approved sources; enter job-specific values and all execution, inspection and buyoff data in MeSCI.</p>
+<p>Blank values are not recorded. Verify against approved sources; enter job-specific values and all execution, inspection and buyoff data in MESCI.</p>
 <h3>Installation requirements for Planning</h3><ul id="requirements"></ul>
-<label><input type="checkbox" id="prepared"> I have prepared this operation in MeSCI (not an execution or inspection signoff).</label>
+<label><input type="checkbox" id="prepared"> I have prepared this operation in MESCI (not an execution or inspection signoff).</label>
 <p id="copy-status" role="status"></p>
 </section>
 <form method="post" action="{% url 'planning_request_create' %}" class="rm-form-panel" id="workspace-plan">

@@ -1,4 +1,4 @@
-"""Temporary, reference-only preparation of one MeSCI operation per part."""
+"""Temporary, reference-only preparation of one MESCI operation per part."""
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods

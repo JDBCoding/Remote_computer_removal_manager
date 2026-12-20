@@ -624,7 +624,7 @@ class HelpGuideTests(TestCase):
             self.assertContains(response, f'id="{section}"', count=1)
             self.assertContains(response, f'href="#{section}"', count=1)
         self.assertContains(response, "Administrator handoff checklist")
-        self.assertContains(response, "does not communicate directly with MeSCI")
+        self.assertContains(response, "does not communicate directly with MESCI")
         self.assertNotContains(response, "Open XML Import")
 
     def test_administrator_help_has_direct_management_links(self):

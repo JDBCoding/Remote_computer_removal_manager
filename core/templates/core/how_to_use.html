@@ -95,11 +95,11 @@
     <p>This is the bridge between the part library and MESCI. Each physical part removal needs its own removal operation, including when several removals use the same part number.</p>
     <ol>
       <li>Open <a href="{% url 'workspace' %}">Removal Workspace</a>, either directly or from a package. Enter the removal log or job number.</li>
-      <li>Use <strong>+ Add removal</strong> to select each part, installation location and distinct operation number. If the same part is removed twice, add two entries and select the location for each. Enter operation numbers from the actual removal log; the application does not assign them automatically.</li>
+      <li>Use <strong>+ Add removal</strong> and search by part number or description to select each part, installation location and distinct operation number. If the same part is removed twice, add two entries and select the location for each. Enter operation numbers from the actual removal log; the application does not assign them automatically.</li>
       <li>Select <strong>Open transfer workspace</strong>. Use <strong>Copy QA request</strong> and send it to QA through your approved communication process. For example: “Please open operations 10, 11, 12 on removal log 123456.” Wait for QA to confirm the operations are opened in MESCI.</li>
       <li>Use the individual <strong>Copy</strong> buttons to transfer the verified part information into the corresponding MESCI fields, one field at a time. Review all applicable drawing references and enter job-specific information in MESCI. Blank fields cannot be copied; complete missing data from approved sources.</li>
-      <li>Check <strong>I have prepared this operation in MESCI</strong> only when you have manually prepared that operation. Use Previous, Next or the operation selector to move through the list. This is a progress marker, not work completion or QA signoff.</li>
-      <li>When all operations are prepared, add optional planning notes and select <strong>Build planning request</strong>.</li>
+      <li>Use Previous, Next or the operation selector to move through the list. Verify each operation in MESCI as you work.</li>
+      <li>When all operations are prepared, add optional planning notes and select <strong>Submit to Planning</strong>.</li>
     </ol>
     <p class="rm-guide-notice">The workspace does not communicate directly with MESCI. It cannot determine whether an operation is open or confirm what was pasted. Progress is temporary and resets when the page is closed or reloaded. Copy and verify information as you work.</p>
     <a class="btn btn-secondary" href="{% url 'workspace' %}">Open Removal Workspace</a>
@@ -109,13 +109,13 @@
     <h3>Planning requests</h3>
     <p>Generate a clear request identifying the removal log or job, each part and its operation, and the installation requirements Planning should review for the corresponding data collects.</p>
     <ol>
-      <li>Start from the completed workspace, from a package, or directly using <a href="{% url 'planning_request_create' %}">Planning Requests</a>.</li>
-      <li>When starting directly, enter the actual job number, select parts, fill in operation numbers and add separate entries for each removal. Remove any entries that do not apply and add general notes if necessary.</li>
-      <li>Select <strong>Build Planning Request</strong>. Review the generated message, including requirement notes and missing requirements, then choose <strong>Copy Message</strong>.</li>
-      <li>Paste the reviewed message into the approved Planning request channel. Planning uses the removal log and operation number to locate the correct operation in MESCI and adds the applicable data collects.</li>
+      <li>Start from the completed <a href="{% url 'workspace' %}">Removal Workspace</a>.</li>
+      <li>The selected parts and operation numbers carry over automatically; there is no need to rebuild the list.</li>
+      <li>Select <strong>Submit to Planning</strong>. Review the generated message, including requirement notes and missing requirements, then choose <strong>Copy Message</strong>.</li>
+      <li>Paste the reviewed message into an approved Outlook email or Teams conversation with Planning. Planning uses the removal log and operation number to locate the correct operation in MESCI and adds the applicable data collects.</li>
     </ol>
     <p>Generating a planning message does not send it, create data collects or permanently save a request history in this workflow. Keep required records in the approved system.</p>
-    <a class="btn btn-secondary" href="{% url 'planning_request_create' %}">Create Planning Request</a>
+    <a class="btn btn-secondary" href="{% url 'workspace' %}">Open Removal Workspace</a>
   </section>
 
   <section class="rm-form-panel rm-guide-section" id="feedback">

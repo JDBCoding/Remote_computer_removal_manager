@@ -56,7 +56,36 @@ def main():
         finally:
             process.terminate()
             process.wait(timeout=20)
-    print("Packaged HTTP server, local static files, and startup backup passed")
+    # Restore into a fresh synthetic directory, never overwrite the source database.
+    import tempfile
+    with tempfile.TemporaryDirectory(prefix="restored-synthetic-", dir=data.parent) as restored:
+        restored_path = Path(restored) / "db.sqlite3"
+        with closing(sqlite3.connect(snapshots[-1].as_uri() + "?mode=ro", uri=True)) as source:
+            with closing(sqlite3.connect(restored_path)) as destination:
+                source.backup(destination)
+                assert destination.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        restored_env = dict(env, RM_DATA_DIR=restored)
+        with (Path(restored) / "restore.log").open("w", encoding="utf-8") as output:
+            process = subprocess.Popen([str(exe), "--no-browser"], env=restored_env,
+                                       stdout=output, stderr=subprocess.STDOUT)
+            try:
+                for _ in range(120):
+                    if process.poll() is not None:
+                        raise RuntimeError("Restored packaged server exited")
+                    try:
+                        with urlopen(base + "/?part_number=PACKAGE-001", timeout=2) as response:
+                            assert "Synthetic packaged part" in response.read().decode()
+                        break
+                    except OSError:
+                        time.sleep(.5)
+                else:
+                    raise RuntimeError("Restored packaged server did not start")
+                with closing(sqlite3.connect(restored_path)) as db:
+                    assert db.execute("SELECT count(*) FROM auth_user WHERE username='synthetic-admin' AND is_superuser=1").fetchone() == (1,)
+            finally:
+                process.terminate()
+                process.wait(timeout=20)
+    print("Packaged HTTP server, static files, startup backup and isolated restoration passed")
 
 if __name__ == "__main__":
     main()

@@ -69,6 +69,10 @@ def main():
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
             page.goto(base)
+            from pathlib import Path
+            preview_dir = Path(os.environ["RM_DATA_DIR"]) / "ui-preview"
+            preview_dir.mkdir(exist_ok=True)
+            page.screenshot(path=str(preview_dir / "home.png"), full_page=True)
             expect(page.get_by_role("link", name="Contact Me")).to_be_visible()
             page.get_by_role("link", name="Contact Me").click()
             expect(page.get_by_role("heading", name="Contact Me")).to_be_visible()
@@ -117,6 +121,7 @@ def main():
             page.get_by_role("link", name="Return Home").click()
             page.locator("#partSelect").select_option("BROWSER-001")
             expect(page.get_by_role("link", name="Synthetic recurring group", exact=False)).to_be_visible()
+            page.screenshot(path=str(preview_dir / "home-selected.png"), full_page=True)
             page.get_by_role("link", name="Removal Packages", exact=True).click()
             page.locator("#package-search").fill("fixture")
             page.get_by_role("button", name="Search", exact=True).click()

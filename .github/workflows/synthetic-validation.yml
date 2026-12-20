@@ -54,6 +54,16 @@ jobs:
         run: python -m playwright install --with-deps chromium
       - if: runner.os == 'Linux'
         run: python tests/browser_smoke.py
+      - if: runner.os == 'Linux'
+        name: Upload synthetic homepage screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: RemovalManager-Homepage-Preview
+          path: |
+            ${{ runner.temp }}/removal-manager-synthetic/ui-preview/home.png
+            ${{ runner.temp }}/removal-manager-synthetic/ui-preview/home-selected.png
+          if-no-files-found: error
+          retention-days: 7
       - if: runner.os == 'Windows'
         run: python -m PyInstaller --noconfirm RemovalManager.spec
       - if: runner.os == 'Windows'

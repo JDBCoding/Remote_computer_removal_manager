@@ -303,13 +303,31 @@
         {% endfor %}
 </div>
 
-{% if action == "Create" %}
 <div class="mt-3">
 <button type="button" id="add-requirement-btn" class="btn btn-secondary">
-   + Add Additional Requirement
+   + Add Another Installation Requirement
 </button>
 </div>
-{% endif %}
+<template id="empty-requirement-form">
+{% with form=formset.empty_form %}
+<div class="rm-requirement-editor">
+    {{ form.id }}
+    <div class="rm-form-grid rm-form-grid-2">
+        <div class="rm-field">
+            <label for="{{ form.requirement_type.id_for_label }}">Requirement Type</label>
+            {{ form.requirement_type|add_class:"form-select" }}
+        </div>
+        <div class="rm-field">
+            <label for="{{ form.note.id_for_label }}">Note</label>
+            {{ form.note|add_class:"form-control" }}
+        </div>
+    </div>
+    <div class="mt-2">
+        <button type="button" class="btn btn-secondary remove-requirement-btn">Remove Requirement</button>
+    </div>
+</div>
+{% endwith %}
+</template>
 
 </section>
 <div class="rm-form-actions">
@@ -550,44 +568,29 @@ field.id = field.id.replace(
        locationCountInput.value = locationIndex + 1;
    }
    function addRequirementCard() {
-       if (!requirementContainer || !totalFormsInput) {
+       const emptyForm = document.getElementById("empty-requirement-form");
+       if (!requirementContainer || !totalFormsInput || !emptyForm) {
            return;
        }
        const currentCount = parseInt(totalFormsInput.value, 10);
-       const firstCard = requirementContainer.querySelector(".rm-requirement-editor");
-       if (!firstCard) {
-           return;
-       }
-       const newCard = firstCard.cloneNode(true);
-       newCard.querySelectorAll("input, select, textarea").forEach(function (field) {
-           if (field.name) {
-               field.name = field.name.replace(/form-\d+-/g, "form-" + currentCount + "-");
-           }
-           if (field.id) {
-field.id = field.id.replace(/id_form-\d+-/g, "id_form-" + currentCount + "-");
-           }
-           if (field.type === "checkbox") {
-               field.checked = false;
-           } else {
-               field.value = "";
-           }
-       });
-       newCard.querySelectorAll("label").forEach(function (label) {
-           const currentFor = label.getAttribute("for");
-           if (currentFor) {
-               label.setAttribute(
-                   "for",
-                   currentFor.replace(/id_form-\d+-/g, "id_form-" + currentCount + "-")
-               );
-           }
-       });
-       const removeWrapper = document.createElement("div");
-       removeWrapper.className = "mt-2";
-       removeWrapper.innerHTML =
-           '<button type="button" class="btn btn-secondary remove-requirement-btn">Remove Requirement</button>';
-       newCard.appendChild(removeWrapper);
-       requirementContainer.appendChild(newCard);
+       requirementContainer.insertAdjacentHTML(
+           "beforeend", emptyForm.innerHTML.replace(/__prefix__/g, currentCount)
+       );
        totalFormsInput.value = currentCount + 1;
+   }
+   function reindexRequirements() {
+       const cards = requirementContainer.querySelectorAll(".rm-requirement-editor");
+       cards.forEach(function (card, index) {
+           card.querySelectorAll("[name], [id], [for], [aria-describedby], [aria-labelledby]").forEach(function (element) {
+               ["name", "id", "for", "aria-describedby", "aria-labelledby"].forEach(function (attribute) {
+                   const value = element.getAttribute(attribute);
+                   if (value) {
+                       element.setAttribute(attribute, value.replace(/form-\d+-/g, "form-" + index + "-"));
+                   }
+               });
+           });
+       });
+       totalFormsInput.value = cards.length;
    }
    function addEditDwgRow(button) {
        const prefix = button.getAttribute("data-prefix");
@@ -662,8 +665,7 @@ field.id = field.id.replace(
            const card = event.target.closest(".rm-requirement-editor");
            if (card && requirementContainer && totalFormsInput) {
                card.remove();
-               totalFormsInput.value =
-                   requirementContainer.querySelectorAll(".rm-requirement-editor").length;
+               reindexRequirements();
            }
        }
        if (event.target.classList.contains("edit-add-dwg-btn")) {

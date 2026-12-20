@@ -1,4 +1,5 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from .feedback import feedback_configuration, send_feedback_email, DeliveryUncertain
 
 
 def superuser_only(request):
@@ -49,6 +50,7 @@ class LocationAdmin(admin.ModelAdmin):
 
 @admin.register(SoftwareFeedback)
 class SoftwareFeedbackAdmin(admin.ModelAdmin):
+    actions = ["retry_feedback_email"]
     list_display = ("id", "subject", "category", "status", "email_status", "created_at")
     list_filter = ("status", "category", "email_status", "created_at")
     search_fields = ("subject", "message", "reply_email")
@@ -64,3 +66,28 @@ class SoftwareFeedbackAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         # Do not overwrite a delivery status that may have changed since the form opened.
         obj.save(update_fields=["status", "admin_notes"])
+
+    @admin.action(description="Send selected unsent feedback emails (check Sent Items first)")
+    def retry_feedback_email(self, request, queryset):
+        config = feedback_configuration()
+        if not config:
+            self.message_user(request, "Email delivery is not configured.", messages.WARNING)
+            return
+        if queryset.count() != 1:
+            self.message_user(request, "Select one feedback record at a time.", messages.WARNING)
+            return
+        feedback = queryset.first()
+        # Atomic claim prevents two administrators sending the same record concurrently.
+        if not SoftwareFeedback.objects.filter(pk=feedback.pk, email_status__in=["failed", "not_configured"]).update(email_status="pending"):
+            self.message_user(request, "Only failed or previously unconfigured messages can be retried. Check Sent Items for pending messages.", messages.WARNING)
+            return
+        try:
+            send_feedback_email(feedback, config)
+        except DeliveryUncertain:
+            status = "pending"
+        except (OSError, ValueError):
+            status = "failed"
+        else:
+            status = "sent"
+        SoftwareFeedback.objects.filter(pk=feedback.pk).update(email_status=status)
+        self.message_user(request, f"Feedback #{feedback.pk}: {status}.", messages.SUCCESS if status == "sent" else messages.WARNING)

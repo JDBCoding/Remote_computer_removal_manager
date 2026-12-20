@@ -111,7 +111,9 @@
                      {% elif installation.name_needs_review %}: Review location
                      {% endif %}
                   </h3>
-                  {% if installation.xml_location_status %}<p class="text-muted">{{ installation.xml_location_status }}</p>{% endif %}
+                  {% with status=installation.xml_location_status %}
+                  {% if status and status != "Verified XML location" %}<p class="text-muted">Coordinates require review.</p>{% endif %}
+                  {% endwith %}
                   {% if installation.name_needs_review and installation.relative_name != "DEFAULT" %}<p class="text-muted">Relative location needs review.</p>{% endif %}
                   <div class="spec-grid">
                      <div>STA</div>

@@ -68,6 +68,24 @@ class RelativeLocationWorkflowTests(TestCase):
         self.assertEqual(self.part.installations.count(),2)
 
 
+    def test_home_shows_only_coordinate_review_when_needed(self):
+        report = analyze(xml_fixture().read())
+        import_records(report)
+        url = reverse("home")
+        query = {"part_number": self.part.pk}
+        with override_settings(RM_BOOM_CONVERSION_VALIDATED=False):
+            response = self.client.get(url, query)
+            self.assertContains(response, "Coordinates require review.")
+            self.assertNotContains(response, "Verified XML source")
+        with override_settings(RM_BOOM_CONVERSION_VALIDATED=True):
+            response = self.client.get(url, query)
+            self.assertNotContains(response, "Coordinates require review.")
+            self.assertNotContains(response, "Verified XML location")
+            imported = self.part.installations.exclude(pk=self.first.pk).get()
+            imported.sta = "1"
+            imported.save()
+            self.assertContains(self.client.get(url, query), "Coordinates require review.")
+
     def test_all_imported_locations_are_named_before_confirm_independent_of_order(self):
         book = Element(NS + "Workbook")
         table = SubElement(SubElement(book, NS + "Worksheet"), NS + "Table")

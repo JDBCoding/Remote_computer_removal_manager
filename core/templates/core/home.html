@@ -10,8 +10,8 @@
          </div>
       </div>
       <form method="get" role="search" class="mb-3">
-         <label for="partSearch" class="form-label">Search Part or Drawing Number</label>
-         <input type="search" name="q" id="partSearch" class="form-control" value="{{ query }}" maxlength="100" placeholder="Enter part or drawing number">
+         <label for="partSearch" class="form-label">Search Part Number, Drawing Number or Description</label>
+         <input type="search" name="q" id="partSearch" class="form-control" value="{{ query }}" maxlength="100" placeholder="Enter part number, drawing number or description">
          <div class="rm-action-row mt-2">
             <button type="submit" class="btn btn-primary">Search</button>
             {% if query %}<a href="{% url 'home' %}" class="btn btn-secondary">Clear</a>{% endif %}
@@ -192,7 +192,7 @@
             Select a part to get started
          </h2>
          <div class="rm-empty-subtitle">
-            {% if query and not parts %}No matching part or drawing numbers. Try another search.{% else %}Search by part or drawing number, or choose from the parts index to view locations, drawing references, and installation requirements.{% endif %}
+            {% if query and not parts %}No matching parts found. Try another search.{% else %}Search by part number, drawing number or description, or choose from the parts index to view locations, drawing references, and installation requirements.{% endif %}
          </div>
       </div>
       {% endif %}

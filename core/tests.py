@@ -32,16 +32,20 @@ class PartWorkflowTests(TestCase):
         form = PartForm(instance=self.part)
         self.assertTrue(form.fields["part_number"].disabled)
 
-    def test_search_matches_part_and_drawing_only(self):
+    def test_search_matches_part_drawing_and_description(self):
         other = Part.objects.create(part_number="OTHER-001", description="TEST-001")
         self.location.drawing_refs.create(dwg="DWG-123")
         self.location.drawing_refs.create(dwg="DWG-123", sht="2")
-        for query in ("test-001", "dwg-123", "123"):
-            response = self.client.get(reverse("home"), {"q": query})
-            self.assertEqual(response.status_code, 200)
-            self.assertEqual(list(response.context["parts"]), [self.part])
-        response = self.client.get(reverse("home"), {"q": "Synthetic"})
+        for query in ("dwg-123", "123", "synthetic", "part synthetic"):
+            with self.subTest(query=query):
+                response = self.client.get(reverse("home"), {"q": query})
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(list(response.context["parts"]), [self.part])
+        response = self.client.get(reverse("home"), {"q": "test-001"})
+        self.assertCountEqual(response.context["parts"], [self.part, other])
+        response = self.client.get(reverse("home"), {"q": "synthetic missing"})
         self.assertEqual(list(response.context["parts"]), [])
+        self.assertContains(response, "No matching parts found.")
 
     def test_add_location_preserves_existing_location(self):
         self.location.sta = "100"

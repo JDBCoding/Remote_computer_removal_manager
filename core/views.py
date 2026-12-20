@@ -52,9 +52,13 @@ def home(request):
     query = request.GET.get("q", "").strip()[:100]
     parts = Part.objects.sorted_for_planning()
     if query:
+        description_match = Q()
+        for word in query.split():
+            description_match &= Q(description__icontains=word)
         parts = parts.filter(
             Q(part_number__icontains=query) |
-            Q(installations__drawing_refs__dwg__icontains=query)
+            Q(installations__drawing_refs__dwg__icontains=query) |
+            description_match
         ).distinct()
     selected_part = None
     requirements = []

@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% block content %}
 <section class="rm-form-page">
-<header class="rm-form-header"><div><div class="rm-form-kicker">Operations preparation / 02</div><h1 class="rm-form-title">MESCI Transfer</h1><p class="rm-form-subtitle">Removal log {{ log }} · {{ rows|length }} operations</p></div></header>
+<header class="rm-form-header"><div><div class="rm-form-kicker">Operations preparation / 02</div><h1 class="rm-form-title">Removal Workspace · MESCI Transfer</h1><p class="rm-form-subtitle">Removal log {{ log }} · {{ rows|length }} operations</p></div></header>
 <section class="rm-form-panel">
 <div class="rm-panel-title">QA opening request</div>
 <textarea id="qa-text" class="form-control" readonly rows="2">{{ qa_request }}</textarea>
@@ -15,7 +15,6 @@
 <div id="transfer-fields"></div>
 <p>Blank values are not recorded. Verify against approved sources; enter job-specific values and all execution, inspection and buyoff data in MESCI.</p>
 <h3>Installation requirements for Planning</h3><ul id="requirements"></ul>
-<label><input type="checkbox" id="prepared"> I have prepared this operation in MESCI (not an execution or inspection signoff).</label>
 <p id="copy-status" role="status"></p>
 </section>
 <form method="post" action="{% url 'planning_request_create' %}" class="rm-form-panel" id="workspace-plan">
@@ -24,8 +23,8 @@
 <input type="hidden" name="workspace" value="1">
 {% for row in rows %}<input type="hidden" name="parts" value="{{ row.number }}"><input type="hidden" name="operations" value="{{ row.op }}">{% endfor %}
 <label for="notes">Planning notes (optional)</label><textarea name="notes" id="notes" class="form-control" rows="2"></textarea>
-<button type="submit" class="btn btn-primary" id="build-plan" disabled>Build planning request</button>
-<p>Mark all operations prepared to continue. Progress is temporary and will reset if this page is reloaded or closed.</p>
+<button type="submit" class="btn btn-primary" id="build-plan">Submit to Planning</button>
+<p>Complete your MESCI entries before submitting. This prepares a Planning request; it does not verify or sign off MESCI operations.</p>
 </form>
 </section>
 {{ rows|json_script:"workspace-rows" }}
@@ -33,7 +32,7 @@
 (() => {
  const rows = JSON.parse(document.getElementById("workspace-rows").textContent);
  const $ = id => document.getElementById(id);
- let index = 0; const done = new Set(), copied = new Set();
+ let index = 0; const copied = new Set();
  async function copy(value) {
    if (navigator.clipboard && window.isSecureContext) {
      try { await navigator.clipboard.writeText(value); return true; } catch (_) {}
@@ -46,12 +45,11 @@
  });
  rows.forEach((r,i) => $("jump").add(new Option("OP " + r.op + " — " + r.number, String(i))));
  function render() {
-   const row = rows[index]; $("progress").textContent = "Operation " + (index+1) + " of " + rows.length + " · " + done.size + " prepared";
+   const row = rows[index]; $("progress").textContent = "Operation " + (index+1) + " of " + rows.length;
    $("jump").value = String(index); $("previous").disabled = index === 0; $("next").disabled = index === rows.length-1;
    $("part-heading").textContent = "OP " + row.op + " / " + row.number + " — " + row.description;
    $("location").textContent = "Installation location: " + row.location;
    $("flag").textContent = [row.flagged ? "Pending deletion review — verify this reference before use." : "", row.xml_reference ? "XML-derived boom reference: verify calculated location and drawing candidates against approved engineering data before transfer." : ""].filter(Boolean).join(" ");
-   $("prepared").checked = done.has(index); $("build-plan").disabled = done.size !== rows.length;
    const fields = $("transfer-fields"); fields.replaceChildren();
    row.fields.forEach((f,i) => {
      const line = document.createElement("div"); line.className = "rm-form-grid rm-form-grid-2 rm-requirement-editor";
@@ -71,8 +69,6 @@
  $("previous").addEventListener("click", () => { if(index>0) { index--; render(); } });
  $("next").addEventListener("click", () => { if(index<rows.length-1) { index++; render(); } });
  $("jump").addEventListener("change", () => { index = Number($("jump").value); render(); });
- $("prepared").addEventListener("change", () => { if ($("prepared").checked) done.add(index); else done.delete(index); render(); });
- $("workspace-plan").addEventListener("submit", e => { if (done.size !== rows.length) e.preventDefault(); });
  render();
 })();
 </script>

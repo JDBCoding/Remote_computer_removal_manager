@@ -1,0 +1,68 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-form-page">
+<header class="rm-form-header"><div><div class="rm-form-kicker">Operations preparation / 01</div><h1 class="rm-form-title">Removal Workspace</h1><p class="rm-form-subtitle">Assign one MeSCI operation to each physical removal.</p></div></header>
+<form method="post" class="rm-part-form" id="workspace-setup">
+{% csrf_token %}
+<section class="rm-form-panel">
+<div class="rm-panel-title">Removal log</div>
+<label for="job_number">Removal log / job number</label>
+<input id="job_number" name="job_number" class="form-control" maxlength="10" required>
+{% if package %}<p>Starting from package: <strong>{{ package.name }}</strong>. Review and remove any inapplicable entries.</p>{% endif %}
+<p>Use only operations requested from QA. Verify every reference against approved documentation.</p>
+</section>
+<section class="rm-form-panel">
+<div class="rm-panel-title">Part / operation assignments</div>
+<div id="workspace-entries"></div>
+<button type="button" id="add-row" class="btn btn-secondary">+ Add removal</button>
+<p id="setup-error" role="alert"></p>
+</section>
+<div class="rm-form-actions"><button class="btn btn-primary" type="submit">Open transfer workspace</button><a class="btn btn-secondary" href="{% url 'home' %}">Cancel</a></div>
+</form>
+</section>
+{{ catalog|json_script:"workspace-catalog" }}
+{{ initial|json_script:"workspace-initial" }}
+<script>
+(() => {
+ const catalog = JSON.parse(document.getElementById("workspace-catalog").textContent);
+ const initial = JSON.parse(document.getElementById("workspace-initial").textContent);
+ const entries = document.getElementById("workspace-entries"), add = document.getElementById("add-row");
+ const form = document.getElementById("workspace-setup"), error = document.getElementById("setup-error");
+ function option(select, value, label) { select.add(new Option(label, value)); }
+ function field(row, labelText, element) {
+   const label = document.createElement("label"); label.className = "rm-field";
+   label.append(document.createTextNode(labelText), element); row.append(label);
+ }
+ function refresh() {
+   add.disabled = entries.children.length >= 100 || !catalog.length;
+   entries.querySelectorAll(".remove-row").forEach(b => b.disabled = entries.children.length === 1);
+   form.querySelector('button[type="submit"]').disabled = !catalog.length;
+ }
+ function append(number = "") {
+   const row = document.createElement("div"); row.className = "rm-requirement-editor rm-form-grid rm-form-grid-2";
+   const part = document.createElement("select"); part.name = "parts"; part.className = "form-select"; part.required = true;
+   option(part, "", "Select a part"); catalog.forEach(p => option(part, p.number, p.number + " — " + p.description)); part.value = number;
+   const op = document.createElement("input"); op.name = "operations"; op.className = "form-control"; op.maxLength = 10; op.required = true;
+   const loc = document.createElement("select"); loc.name = "locations"; loc.className = "form-select";
+   function locations() {
+     loc.replaceChildren(); const p = catalog.find(p => p.number === part.value);
+     const list = p ? p.locations : []; loc.required = list.length > 0;
+     option(loc, "", list.length ? "Select installation location" : "No location recorded");
+     list.forEach(l => option(loc, l.id, l.name + " · STA " + l.sta + " / BL " + l.bl + " / WL " + l.wl));
+     if (list.length === 1) loc.value = list[0].id;
+   }
+   part.addEventListener("change", locations); locations();
+   field(row, "Part number", part); field(row, "Operation number", op); field(row, "Installation location", loc);
+   const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-secondary remove-row"; remove.textContent = "Remove entry";
+   remove.addEventListener("click", () => { row.remove(); refresh(); }); row.append(remove); entries.append(row); refresh();
+ }
+ add.addEventListener("click", () => append());
+ form.addEventListener("submit", e => {
+   const ops = [...entries.querySelectorAll('[name="operations"]')].map(x => x.value.trim().toLowerCase());
+   if (ops.some(x => !x) || new Set(ops).size !== ops.length) { e.preventDefault(); error.textContent = "Each removal needs its own unique operation number."; }
+ });
+ if (initial.length) initial.forEach(append); else append();
+ if (!catalog.length) error.textContent = "Add parts to the database before starting a workspace.";
+})();
+</script>
+{% endblock %}

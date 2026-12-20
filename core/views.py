@@ -366,6 +366,8 @@ def planning_request_create(request, package_id=None):
             return HttpResponseBadRequest("Enter an operation of up to 10 characters for every entry.")
         if len(set(zip(selected, operations))) != len(selected):
             return HttpResponseBadRequest("The same part and operation cannot be entered twice.")
+        if request.POST.get("workspace") == "1" and (not job_number or len({op.casefold() for op in operations}) != len(operations)):
+            return HttpResponseBadRequest("A removal log and distinct operation numbers are required.")
         if len(job_number) > 10:
             return HttpResponseBadRequest("Job number exceeds 10 characters.")
         by_number = {part.pk: part for part in parts.filter(pk__in=selected)}
@@ -373,7 +375,7 @@ def planning_request_create(request, package_id=None):
             return HttpResponseBadRequest("A selected part is no longer available.")
         lines = []
         if job_number:
-            lines.append(f"Job Number: {job_number}")
+            lines.append(f"Removal Log: {job_number}" if request.POST.get("workspace") == "1" else f"Job Number: {job_number}")
         if notes:
             lines.append(f"Notes: {notes}")
         if lines:

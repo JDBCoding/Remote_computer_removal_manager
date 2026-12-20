@@ -1,0 +1,79 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-form-page">
+<header class="rm-form-header"><div><div class="rm-form-kicker">Operations preparation / 02</div><h1 class="rm-form-title">MeSCI Transfer</h1><p class="rm-form-subtitle">Removal log {{ log }} · {{ rows|length }} operations</p></div></header>
+<section class="rm-form-panel">
+<div class="rm-panel-title">QA opening request</div>
+<textarea id="qa-text" class="form-control" readonly rows="2">{{ qa_request }}</textarea>
+<button type="button" class="btn btn-secondary" id="copy-qa">Copy QA request</button>
+<p>Confirm QA has opened the operations in MeSCI before entering data. This workspace cannot open or verify operations.</p>
+</section>
+<section class="rm-form-panel">
+<div class="rm-panel-title" id="progress" aria-live="polite"></div>
+<div class="rm-action-row"><button type="button" class="btn btn-secondary" id="previous">Previous</button><select id="jump" class="form-select" aria-label="Choose operation"></select><button type="button" class="btn btn-secondary" id="next">Next</button></div>
+<h2 id="part-heading"></h2><p id="location"></p><p id="flag" role="alert"></p>
+<div id="transfer-fields"></div>
+<p>Blank values are not recorded. Verify against approved sources; enter job-specific values and all execution, inspection and buyoff data in MeSCI.</p>
+<h3>Installation requirements for Planning</h3><ul id="requirements"></ul>
+<label><input type="checkbox" id="prepared"> I have prepared this operation in MeSCI (not an execution or inspection signoff).</label>
+<p id="copy-status" role="status"></p>
+</section>
+<form method="post" action="{% url 'planning_request_create' %}" class="rm-form-panel" id="workspace-plan">
+{% csrf_token %}
+<input type="hidden" name="job_number" value="{{ log }}">
+<input type="hidden" name="workspace" value="1">
+{% for row in rows %}<input type="hidden" name="parts" value="{{ row.number }}"><input type="hidden" name="operations" value="{{ row.op }}">{% endfor %}
+<label for="notes">Planning notes (optional)</label><textarea name="notes" id="notes" class="form-control" rows="2"></textarea>
+<button type="submit" class="btn btn-primary" id="build-plan" disabled>Build planning request</button>
+<p>Mark all operations prepared to continue. Progress is temporary and will reset if this page is reloaded or closed.</p>
+</form>
+</section>
+{{ rows|json_script:"workspace-rows" }}
+<script>
+(() => {
+ const rows = JSON.parse(document.getElementById("workspace-rows").textContent);
+ const $ = id => document.getElementById(id);
+ let index = 0; const done = new Set(), copied = new Set();
+ async function copy(value) {
+   if (navigator.clipboard && window.isSecureContext) {
+     try { await navigator.clipboard.writeText(value); return true; } catch (_) {}
+   }
+   const area = document.createElement("textarea"); area.value = value; area.style.position = "fixed"; area.style.opacity = "0"; document.body.append(area); area.select();
+   let ok = false; try { ok = document.execCommand("copy"); } catch (_) {} area.remove(); return ok;
+ }
+ $("copy-qa").addEventListener("click", async () => {
+   const ok = await copy($("qa-text").value); $("copy-status").textContent = ok ? "QA request copied." : "Copy unavailable. Select the QA request and press Ctrl+C.";
+ });
+ rows.forEach((r,i) => $("jump").add(new Option("OP " + r.op + " — " + r.number, String(i))));
+ function render() {
+   const row = rows[index]; $("progress").textContent = "Operation " + (index+1) + " of " + rows.length + " · " + done.size + " prepared";
+   $("jump").value = String(index); $("previous").disabled = index === 0; $("next").disabled = index === rows.length-1;
+   $("part-heading").textContent = "OP " + row.op + " / " + row.number + " — " + row.description;
+   $("location").textContent = "Installation location: " + row.location;
+   $("flag").textContent = row.flagged ? "Pending deletion review — verify this reference before use." : "";
+   $("prepared").checked = done.has(index); $("build-plan").disabled = done.size !== rows.length;
+   const fields = $("transfer-fields"); fields.replaceChildren();
+   row.fields.forEach((f,i) => {
+     const line = document.createElement("div"); line.className = "rm-form-grid rm-form-grid-2 rm-requirement-editor";
+     const label = document.createElement("label"); label.textContent = f.label;
+     const value = document.createElement("input"); value.className = "form-control"; value.readOnly = true; value.value = f.value; value.placeholder = "Not recorded"; label.append(value);
+     const button = document.createElement("button"); button.type = "button"; button.className = "btn btn-secondary"; button.disabled = !f.value;
+     const key = index + ":" + i; button.textContent = copied.has(key) ? "Copied — copy again" : "Copy";
+     button.addEventListener("click", async () => {
+       const ok = await copy(f.value); if (ok) { copied.add(key); button.textContent = "Copied — copy again"; }
+       $("copy-status").textContent = ok ? f.label + " copied." : "Copy unavailable. Select the value and press Ctrl+C.";
+     });
+     line.append(label, button); fields.append(line);
+   });
+   const req = $("requirements"); req.replaceChildren();
+   (row.requirements.length ? row.requirements.map(r => r.type + (r.note ? " — " + r.note : "")) : ["No requirements recorded — verify approved documentation."]).forEach(s => { const li = document.createElement("li"); li.textContent = s; req.append(li); });
+ }
+ $("previous").addEventListener("click", () => { if(index>0) { index--; render(); } });
+ $("next").addEventListener("click", () => { if(index<rows.length-1) { index++; render(); } });
+ $("jump").addEventListener("change", () => { index = Number($("jump").value); render(); });
+ $("prepared").addEventListener("change", () => { if ($("prepared").checked) done.add(index); else done.delete(index); render(); });
+ $("workspace-plan").addEventListener("submit", e => { if (done.size !== rows.length) e.preventDefault(); });
+ render();
+})();
+</script>
+{% endblock %}

@@ -19,7 +19,7 @@
     <div class="alert alert-warning" role="note">This is a historical reference collection, not an approved list of required removals or a removal sequence. Verify every part and location against approved documentation before using the package.</div>
     <div class="rm-package-heading-row">
       <h2 class="rm-package-section-title">Associated Parts</h2>
-      {% if parts %}<a href="{% url 'package_plan' package.pk %}" class="btn btn-primary">Build Planning Request</a>{% endif %}
+      {% if parts %}<a href="{% url 'package_workspace' package.pk %}" class="btn btn-primary">Start Removal Workspace</a> <a href="{% url 'package_plan' package.pk %}" class="btn btn-primary">Build Planning Request</a>{% endif %}
     </div>
     <div class="rm-package-members">
       {% for part in parts %}

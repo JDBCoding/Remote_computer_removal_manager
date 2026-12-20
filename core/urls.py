@@ -1,10 +1,12 @@
 from django.urls import path
-from . import views, updates, feedback, packages
+from . import views, updates, feedback, packages, workspace
 
 
 urlpatterns = [
     path('software-updates/', updates.update_status, name='software_updates'),
     path('contact/', feedback.contact, name='contact'),
+    path('workspace/', workspace.workspace, name='workspace'),
+    path('packages/<int:package_id>/workspace/', workspace.workspace, name='package_workspace'),
     path('packages/', packages.package_list, name='package_list'),
     path('packages/new/', packages.package_edit, name='package_create'),
     path('packages/<int:pk>/', packages.package_detail, name='package_detail'),

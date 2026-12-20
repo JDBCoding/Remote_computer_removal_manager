@@ -1,0 +1,54 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-package-page">
+  <header class="rm-form-header rm-package-header">
+    <div>
+      <h1 class="rm-form-title">Removal Packages</h1>
+      <p class="rm-form-subtitle">Find reusable collections of previously documented part references for recurring jobs.</p>
+    </div>
+    <a href="{% url 'package_create' %}" class="btn btn-primary">+ New Package</a>
+  </header>
+  <section class="rm-form-panel rm-package-panel">
+    <form method="get" role="search" class="rm-package-search">
+      <div>
+        <label class="form-label" for="package-search">Search packages</label>
+        <input class="form-control" type="search" maxlength="100" name="q" id="package-search" value="{{ query }}"
+               placeholder="Package name, keyword or part number">
+      </div>
+      <button class="btn btn-primary" type="submit">Search</button>
+      {% if query %}<a href="{% url 'package_list' %}" class="btn btn-secondary">Clear</a>{% endif %}
+    </form>
+    <p class="rm-package-result-count">{{ packages.paginator.count }} package{{ packages.paginator.count|pluralize }}{% if query %} matching your search{% endif %}</p>
+    <div class="rm-package-grid">
+      {% for package in packages %}
+      <article class="rm-package-card">
+        <div class="rm-package-card-meta"><span>{{ package.part_count }} part{{ package.part_count|pluralize }}</span><span>Rev {{ package.revision }}</span></div>
+        <h2><a href="{% url 'package_detail' package.pk %}">{{ package.name }}</a></h2>
+        {% if package.description %}<p>{{ package.description|truncatechars:160 }}</p>{% endif %}
+        {% if package.keywords %}<div class="rm-package-keywords">{{ package.keywords }}</div>{% endif %}
+        <div class="rm-package-card-footer">
+          <span>Updated {{ package.updated_at|date:"M j, Y" }}</span>
+          <a class="btn btn-primary btn-sm" href="{% url 'package_detail' package.pk %}">View Package</a>
+        </div>
+      </article>
+      {% empty %}
+      <div class="rm-package-empty">
+        {% if query %}
+        <h2>No matching packages</h2><p>Try another package name, keyword or part number.</p>
+        {% else %}
+        <h2>No removal packages yet</h2><p>Create a package by selecting existing parts from the reference database.</p>
+        <a class="btn btn-primary" href="{% url 'package_create' %}">Create First Package</a>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% if packages.has_other_pages %}
+    <nav class="rm-package-pagination" aria-label="Package pages">
+      {% if packages.has_previous %}<a class="btn btn-secondary" href="?q={{ query|urlencode }}&amp;page={{ packages.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ packages.number }} of {{ packages.paginator.num_pages }}</span>
+      {% if packages.has_next %}<a class="btn btn-secondary" href="?q={{ query|urlencode }}&amp;page={{ packages.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

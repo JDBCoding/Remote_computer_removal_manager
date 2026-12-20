@@ -12,9 +12,11 @@ def main():
     sys.path.insert(0, os.getcwd())
     import django
     django.setup()
-    from core.models import Part, InstallationRequirement
+    from core.models import Part, InstallationRequirement, RemovalPackage
     from playwright.sync_api import sync_playwright, expect
     part = Part.objects.create(part_number="BROWSER-001", description="Synthetic browser part")
+    second = Part.objects.create(part_number="BROWSER-002", description="Synthetic second part")
+    second.ensure_default_installation()
     location = part.ensure_default_installation()
     location.drawing_refs.create(dwg="BROWSER-DWG")
     InstallationRequirement.objects.create(part=part, requirement_type="TORQUE", note="Synthetic note")
@@ -80,6 +82,46 @@ def main():
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Feedback horizontal overflow at {width}px"
                 page.get_by_role("link", name="Return Home").click()
             page.set_viewport_size({"width": 1440, "height": 900})
+            # Create and search a reusable package from the real browser.
+            page.get_by_role("link", name="Removal Packages", exact=True).click()
+            page.get_by_role("link", name="+ New Package").click()
+            page.get_by_label("Package name").fill("Synthetic recurring group")
+            page.get_by_label("Search keywords").fill("fixture")
+            page.locator("#package-part-filter").fill("BROWSER-001")
+            page.locator('input[name="parts"][value="BROWSER-001"]').check()
+            page.locator("#package-part-filter").fill("BROWSER-002")
+            page.locator('input[name="parts"][value="BROWSER-002"]').check()
+            expect(page.locator("#package-selected-count")).to_have_text("2 selected")
+            page.get_by_role("button", name="Save Package").click()
+            expect(page.get_by_role("heading", name="Synthetic recurring group")).to_be_visible()
+            expect(page.get_by_role("link", name="BROWSER-001", exact=True)).to_be_visible()
+            expect(page.get_by_role("link", name="BROWSER-002", exact=True)).to_be_visible()
+            for width in (1440, 768, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Package detail overflow at {width}px"
+                page.get_by_role("link", name="Edit Package").click()
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Package editor overflow at {width}px"
+                page.get_by_role("link", name="Cancel").click()
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.get_by_role("link", name="Revision History").click()
+            expect(page.get_by_role("heading", name="Revision 1 · Current")).to_be_visible()
+            page.get_by_role("link", name="Back to Package").click()
+            page.get_by_role("link", name="Build Planning Request").click()
+            expect(page.locator("select[name=parts]").first).to_have_value("BROWSER-001")
+            expect(page.locator("select[name=parts]").nth(1)).to_have_value("BROWSER-002")
+            page.get_by_role("button", name="Remove Entry").nth(1).click()
+            page.locator("input[name=operations]").first.fill("010")
+            page.get_by_role("button", name="Build Planning Request").click()
+            expect(page.locator("#planning-message")).to_contain_text("BROWSER-001")
+            expect(page.locator("#planning-message")).not_to_contain_text("BROWSER-002")
+            page.get_by_role("link", name="Return Home").click()
+            page.locator("#partSelect").select_option("BROWSER-001")
+            expect(page.get_by_role("link", name="Synthetic recurring group", exact=False)).to_be_visible()
+            page.get_by_role("link", name="Removal Packages", exact=True).click()
+            page.locator("#package-search").fill("fixture")
+            page.get_by_role("button", name="Search", exact=True).click()
+            expect(page.get_by_role("link", name="Synthetic recurring group", exact=True)).to_be_visible()
+            page.goto(base)
             page.locator("#partSearch").fill("BROWSER-DWG")
             page.get_by_role("button", name="Search", exact=True).click()
             page.locator("#partSelect").select_option("BROWSER-001")
@@ -113,6 +155,31 @@ def main():
             expect(page.get_by_text("Pending deletion review", exact=True)).to_be_visible()
             assert not errors, errors
             browser.close()
+        # Two sessions edit the same revision concurrently; only one can commit.
+        from urllib.error import HTTPError
+        pkg = RemovalPackage.objects.get(name="Synthetic recurring group")
+        revision = pkg.revision
+        edit_url = base + f"/packages/{pkg.pk}/edit/"
+        edit_barrier = threading.Barrier(2)
+        def edit_client(index):
+            cookies = CookieJar()
+            client = build_opener(HTTPCookieProcessor(cookies))
+            with client.open(edit_url, timeout=10):
+                pass
+            token = next(cookie.value for cookie in cookies if cookie.name == "csrftoken")
+            data = urlencode({"csrfmiddlewaretoken": token, "name": pkg.name, "revision": revision,
+                              "keywords": f"concurrent-{index}", "description": "Synthetic",
+                              "parts": [part.pk, second.pk]}, doseq=True).encode()
+            edit_barrier.wait(timeout=10)
+            try:
+                with client.open(Request(edit_url, data=data, headers={"Referer": edit_url}), timeout=20) as response:
+                    return response.status
+            except HTTPError as error:
+                return error.code
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            assert sorted(pool.map(edit_client, range(2))) == [200, 409]
+        pkg.refresh_from_db()
+        assert pkg.revision == revision + 1 and pkg.revisions.count() == 2 and pkg.parts.count() == 2
     finally:
         server.terminate()
         server.wait(timeout=15)

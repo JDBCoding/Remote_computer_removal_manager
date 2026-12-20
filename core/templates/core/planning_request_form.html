@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}
 {% block content %}
 <section class="rm-form-page">
-<form method="post" class="rm-part-form">
+<form method="post" action="{% url 'planning_request_create' %}" class="rm-part-form">
 {% csrf_token %}
 <section class="rm-form-panel">
 <div class="rm-panel-title">Create Planning Request</div>
@@ -12,6 +12,8 @@
 </section>
 <section class="rm-form-panel">
 <div class="rm-panel-title">Planning Entries</div>
+{% if package %}<div class="alert alert-info" role="note"><strong>Package: {{ package.name }}</strong> — Review the preselected historical references, remove any entries that do not apply, and enter each operation number yourself. Verify against approved documentation.</div>{% endif %}
+{{ package_part_numbers|json_script:"package-part-numbers" }}
 <p>Choose a part and enter its operation number. Add another entry for each additional removal, even if the part number is the same.</p>
 {% if parts %}
 <div id="planning-entries" class="rm-requirements-formset"></div>
@@ -43,11 +45,13 @@
         rows.forEach(button => { button.disabled = rows.length === 1; });
         document.getElementById("add-entry").disabled = rows.length >= 500;
     }
-    function add() {
-        entries.appendChild(template.content.cloneNode(true));
+    function add(partNumber = "") {
+        const row = template.content.cloneNode(true);
+        row.querySelector("select[name=parts]").value = partNumber;
+        entries.appendChild(row);
         update();
     }
-    document.getElementById("add-entry").addEventListener("click", add);
+    document.getElementById("add-entry").addEventListener("click", () => add());
     entries.addEventListener("click", event => {
         const button = event.target.closest(".remove-entry");
         if (button && entries.children.length > 1) {
@@ -55,7 +59,9 @@
             update();
         }
     });
-    add();
+    const initial = JSON.parse(document.getElementById("package-part-numbers").textContent);
+    if (initial.length) initial.forEach(number => add(number));
+    else add();
 })();
 </script>
 {% endblock %}

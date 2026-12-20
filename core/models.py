@@ -3,6 +3,7 @@ from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.db.models import Case, When, IntegerField, Value, F, CharField
+from django.db.models.functions import Lower
 
 
 INSTALLATION_REQUIREMENTS = [
@@ -145,3 +146,52 @@ class PlanningRequestItem(models.Model):
 
     def __str__(self):
         return f"WO {self.planning_request.job_number} - Op {self.operation} - Part {self.part.part_number}"
+
+
+class RemovalPackage(models.Model):
+    """A reusable grouping of historical reference records, not a removal sequence."""
+    name = models.CharField(max_length=100)
+    keywords = models.CharField(max_length=240, blank=True)
+    description = models.TextField(max_length=2000, blank=True)
+    parts = models.ManyToManyField(Part, through="RemovalPackageMember",
+                                   related_name="removal_packages")
+    revision = models.PositiveIntegerField(default=1)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name", "pk"]
+        constraints = [
+            models.UniqueConstraint(Lower("name"), name="unique_removal_package_name_ci"),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class RemovalPackageMember(models.Model):
+    package = models.ForeignKey(RemovalPackage, on_delete=models.CASCADE, related_name="members")
+    # A linked part cannot disappear silently from an active reference package.
+    part = models.ForeignKey(Part, on_delete=models.PROTECT, related_name="package_memberships")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["package", "part"], name="unique_removal_package_member"),
+        ]
+
+
+class RemovalPackageRevision(models.Model):
+    package = models.ForeignKey(RemovalPackage, on_delete=models.CASCADE, related_name="revisions")
+    number = models.PositiveIntegerField()
+    name = models.CharField(max_length=100)
+    keywords = models.CharField(max_length=240, blank=True)
+    description = models.TextField(max_length=2000, blank=True)
+    part_numbers = models.JSONField(default=list)
+    changed_by = models.CharField(max_length=150, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-number"]
+        constraints = [
+            models.UniqueConstraint(fields=["package", "number"], name="unique_removal_package_revision"),
+        ]

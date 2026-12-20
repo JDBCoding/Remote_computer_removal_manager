@@ -1,10 +1,16 @@
 from django.urls import path
-from . import views, updates, feedback
+from . import views, updates, feedback, packages
 
 
 urlpatterns = [
     path('software-updates/', updates.update_status, name='software_updates'),
     path('contact/', feedback.contact, name='contact'),
+    path('packages/', packages.package_list, name='package_list'),
+    path('packages/new/', packages.package_edit, name='package_create'),
+    path('packages/<int:pk>/', packages.package_detail, name='package_detail'),
+    path('packages/<int:pk>/edit/', packages.package_edit, name='package_edit'),
+    path('packages/<int:pk>/history/', packages.package_history, name='package_history'),
+    path('packages/<int:package_id>/plan/', views.planning_request_create, name='package_plan'),
     path('', views.home, name='home'),
     path("how-to-use/", views.how_to_use, name="how_to_use"),
     path("part/<str:pk>/flag/", views.flag_part, name="flag_part"),

@@ -17,6 +17,9 @@ def assert_synthetic_database(db):
     assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     actual = db.execute("SELECT description FROM core_part WHERE part_number=?", (PART_NUMBER,)).fetchone()
     assert actual == (EXPECTED_DESCRIPTION,), f"Unexpected persisted description: {actual!r}"
+    assert db.execute("SELECT count(*) FROM core_removalpackage WHERE name='Synthetic packaged group'").fetchone() == (1,)
+    assert db.execute("SELECT count(*) FROM core_removalpackagemember WHERE part_id=?", (PART_NUMBER,)).fetchone() == (1,)
+    assert db.execute("SELECT count(*) FROM core_removalpackagerevision WHERE number=1").fetchone() == (1,)
     assert db.execute("SELECT count(*) FROM auth_user WHERE username=? AND is_superuser=1 AND is_active=1",
                       ("synthetic-admin",)).fetchone() == (1,), "Synthetic administrator missing"
 
@@ -30,9 +33,13 @@ def main():
     django.setup()
     from django.contrib.auth import get_user_model
     from django.db import connections
-    from core.models import Part
+    from core.models import Part, RemovalPackage, RemovalPackageRevision
     get_user_model().objects.create_superuser(username="synthetic-admin", password="synthetic-test-only")
-    Part.objects.create(part_number=PART_NUMBER, description="Synthetic packaged part").ensure_default_installation()
+    part = Part.objects.create(part_number=PART_NUMBER, description="Synthetic packaged part")
+    part.ensure_default_installation()
+    package = RemovalPackage.objects.create(name="Synthetic packaged group")
+    package.parts.add(part)
+    RemovalPackageRevision.objects.create(package=package, number=1, name=package.name, part_numbers=[part.pk])
     # Prove the fixture is correct before testing the backup mechanism.
     connections.close_all()
     from contextlib import closing
@@ -67,6 +74,10 @@ def main():
             with urlopen(base + "/contact/", timeout=5) as response:
                 body = response.read().decode()
                 assert "Contact Me" in body and "Feedback email is not configured" in body
+            with urlopen(base + "/packages/", timeout=5) as response:
+                assert "Synthetic packaged group" in response.read().decode()
+            with urlopen(base + f"/packages/{package.pk}/", timeout=5) as response:
+                assert PART_NUMBER in response.read().decode()
             snapshots = sorted((data / "backups").glob("shop-*.sqlite3"))
             assert snapshots, "No startup backup"
             with closing(sqlite3.connect(snapshots[-1].as_uri() + "?mode=ro", uri=True)) as db:

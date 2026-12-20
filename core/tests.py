@@ -307,3 +307,152 @@ class FeedbackTests(TestCase):
         for changes in ({"RM_FEEDBACK_EMAIL": "not an address"}, {"RM_SMTP_PORT": "0"}, {"RM_SMTP_PORT": "bad"}):
             with patch.dict("os.environ", dict(self.config, **changes)):
                 self.assertIsNone(feedback_configuration())
+
+
+class RemovalPackageTests(TestCase):
+    def setUp(self):
+        from core.models import RemovalPackage
+        self.model = RemovalPackage
+        self.a = Part.objects.create(part_number="PACKAGE-A", description="Synthetic alpha")
+        self.b = Part.objects.create(part_number="PACKAGE-B", description="Synthetic beta")
+        self.c = Part.objects.create(part_number="PACKAGE-C", description="Synthetic gamma")
+        self.a.ensure_default_installation()
+
+    def create_package(self, name="Synthetic package", parts=None, **extra):
+        data = {"name": name, "keywords": "fixture repeated", "description": "Synthetic reference collection",
+                "parts": parts if parts is not None else [self.a.pk, self.b.pk]}
+        data.update(extra)
+        response = self.client.post(reverse("package_create"), data)
+        self.assertEqual(response.status_code, 302, response.context and response.context.get("form").errors)
+        return self.model.objects.get(name=name)
+
+    def test_reusable_membership_and_related_package_links(self):
+        first = self.create_package()
+        second = self.create_package(name="Synthetic second", parts=[self.b.pk, self.c.pk])
+        self.assertEqual(set(first.parts.values_list("pk", flat=True)), {self.a.pk, self.b.pk})
+        self.assertEqual(set(second.parts.values_list("pk", flat=True)), {self.b.pk, self.c.pk})
+        self.assertEqual(Part.objects.count(), 3)
+        self.assertEqual(self.b.removal_packages.count(), 2)
+        self.assertEqual(first.revisions.get().part_numbers, [self.a.pk, self.b.pk])
+        response = self.client.get(reverse("home"), {"part_number": self.b.pk})
+        self.assertContains(response, first.name)
+        self.assertContains(response, second.name)
+        self.b.description = "Synthetic updated"
+        self.b.save()
+        self.assertContains(self.client.get(reverse("package_detail", args=[first.pk])), "SYNTHETIC UPDATED")
+        self.assertContains(self.client.get(reverse("package_detail", args=[second.pk])), "SYNTHETIC UPDATED")
+
+    def test_search_name_keywords_and_existing_member(self):
+        first = self.create_package()
+        second = self.create_package(name="Different group", parts=[self.c.pk], keywords="alternative")
+        for query in ("synthetic package", "fixture", "package-a", "synthetic alpha"):
+            response = self.client.get(reverse("package_list"), {"q": query})
+            self.assertEqual(list(response.context["packages"]), [first])
+            self.assertEqual(response.context["packages"][0].part_count, 2)
+        self.assertEqual(list(self.client.get(reverse("package_list"), {"q": "alternative"}).context["packages"]), [second])
+
+    def test_no_empty_unknown_or_duplicate_name_package(self):
+        first = self.create_package()
+        for data in ({"name": "Empty", "parts": []}, {"name": "Unknown", "parts": ["DOES-NOT-EXIST"]},
+                     {"name": "  synthetic PACKAGE  ", "parts": [self.a.pk]}, {"name": " ", "parts": [self.a.pk]}):
+            response = self.client.post(reverse("package_create"), data)
+            self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.model.objects.count(), 1)
+        self.assertEqual(first.revisions.count(), 1)
+
+    def test_package_preselects_part_from_home(self):
+        response = self.client.get(reverse("package_create"), {"part": self.a.pk})
+        self.assertEqual(response.context["selected_parts"], {self.a.pk})
+        self.assertEqual(self.client.get(reverse("package_create"), {"part": "MISSING"}).status_code, 404)
+
+    def test_edit_revision_and_stale_submission(self):
+        package = self.create_package()
+        url = reverse("package_edit", args=[package.pk])
+        payload = {"name": package.name, "keywords": "changed", "description": "Synthetic revision",
+                   "parts": [self.b.pk, self.c.pk], "revision": 1}
+        self.assertRedirects(self.client.post(url, payload), reverse("package_detail", args=[package.pk]))
+        package.refresh_from_db()
+        self.assertEqual(package.revision, 2)
+        self.assertEqual(set(package.parts.values_list("pk", flat=True)), {self.b.pk, self.c.pk})
+        history = list(package.revisions.all())
+        self.assertEqual([r.number for r in history], [2, 1])
+        self.assertEqual(history[1].part_numbers, [self.a.pk, self.b.pk])
+        self.assertEqual(history[0].part_numbers, [self.b.pk, self.c.pk])
+        self.assertContains(self.client.get(reverse("package_history", args=[package.pk])), "Revision 1")
+        response = self.client.post(url, dict(payload, keywords="stale change"))
+        self.assertContains(response, "changed while you were editing", status_code=409)
+        package.refresh_from_db()
+        self.assertEqual(package.keywords, "changed")
+        self.assertEqual(package.revisions.count(), 2)
+        # An unchanged save is not a new revision.
+        self.assertEqual(self.client.post(url, dict(payload, revision=2)).status_code, 302)
+        package.refresh_from_db()
+        self.assertEqual(package.revision, 2)
+
+    def test_no_edits_on_get_and_csrf_required(self):
+        from django.test import Client
+        package = self.create_package()
+        self.assertEqual(self.client.get(reverse("package_edit", args=[package.pk])).status_code, 200)
+        self.assertEqual(package.revisions.count(), 1)
+        self.assertEqual(Client(enforce_csrf_checks=True).post(reverse("package_create"),
+                          {"name": "Unauthorized", "parts": [self.a.pk]}).status_code, 403)
+
+    def test_protected_membership_and_flagged_part_visibility(self):
+        from django.db.models.deletion import ProtectedError
+        from django.utils import timezone
+        package = self.create_package()
+        with self.assertRaises(ProtectedError):
+            self.a.delete()
+        self.a.deletion_flagged_at = timezone.now()
+        self.a.save(update_fields=["deletion_flagged_at"])
+        self.assertContains(self.client.get(reverse("package_detail", args=[package.pk])), "Pending deletion review")
+        self.assertEqual(package.parts.count(), 2)
+
+    def test_planning_prefill_is_editable_and_operations_are_required(self):
+        package = self.create_package()
+        response = self.client.get(reverse("package_plan", args=[package.pk]))
+        self.assertEqual(response.context["package_part_numbers"], [self.a.pk, self.b.pk])
+        self.assertContains(response, package.name)
+        self.assertContains(response, "package-part-numbers")
+        self.assertEqual(self.client.post(reverse("planning_request_create"),
+                         {"parts": [self.a.pk, self.b.pk], "operations": ["010", ""]}).status_code, 400)
+        response = self.client.post(reverse("planning_request_create"), {"parts": [self.a.pk], "operations": ["010"]})
+        self.assertContains(response, "OP: 010")
+        self.assertContains(response, self.a.pk)
+        self.assertNotContains(response, self.b.pk)
+        self.assertEqual(package.parts.count(), 2)
+
+    def test_package_size_limit(self):
+        from core.packages import MAX_PACKAGE_PARTS
+        parts = [Part(part_number=f"SYN-{i:03}", description="Synthetic") for i in range(MAX_PACKAGE_PARTS + 1)]
+        Part.objects.bulk_create(parts)
+        response = self.client.post(reverse("package_create"),
+                     {"name": "Too large", "parts": [part.pk for part in parts]})
+        self.assertContains(response, "Select no more than", status_code=400)
+        self.assertFalse(self.model.objects.filter(name="Too large").exists())
+
+
+from django.test import TransactionTestCase
+
+
+class PackageMigrationTests(TransactionTestCase):
+    """Run the upgrade from the preceding schema on Django's isolated test database."""
+    def test_package_migration_preserves_existing_reference_records(self):
+        from django.db import connection
+        from django.db.migrations.executor import MigrationExecutor
+        previous = [("core", "0003_deletion_review")]
+        current = [("core", "0004_removal_packages")]
+        executor = MigrationExecutor(connection)
+        try:
+            executor.migrate(previous)
+            old = executor.loader.project_state(previous).apps
+            old_part = old.get_model("core", "Part").objects.create(part_number="MIGRATION-001", description="SYNTHETIC")
+            old.get_model("core", "PartInstallation").objects.create(part_id=old_part.pk, name="SYNTHETIC")
+            MigrationExecutor(connection).migrate(current)
+            from core.models import RemovalPackage
+            part = Part.objects.get(pk="MIGRATION-001")
+            self.assertEqual(part.description, "SYNTHETIC")
+            self.assertEqual(part.installations.get().name, "SYNTHETIC")
+            self.assertEqual(RemovalPackage.objects.count(), 0)
+        finally:
+            MigrationExecutor(connection).migrate(current)

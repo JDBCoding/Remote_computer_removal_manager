@@ -36,3 +36,17 @@ aircraft data, part or drawing identifiers, or other restricted information into
 The form sends plain-text feedback to the fixed configured recipient; it cannot send attachments
 or change the recipient. If email is unavailable, the form explains the failure and preserves the
 entered text. Real delivery requires authorized on-site validation.
+
+## Removal Packages
+This build adds three package tables through migration 0004. The launcher creates a
+pre-migration SQLite backup before applying it to an existing compatible database.
+Evaluate only against a new or isolated synthetic database. Do not overwrite a populated database.
+
+Packages reference existing part records rather than copying them. The same part may
+belong to multiple packages. Every package edit is saved as a membership/notes revision.
+Linked parts are protected against hard deletion while they belong to a package.
+Remove the membership first if a part must be removed following the authorized review process.
+
+A package is a user-curated historical reference, not an approved instruction or removal
+sequence. Mechanics must review every prefilled planning entry and supply operation numbers
+themselves, using approved source documents to verify applicability.

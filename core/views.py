@@ -58,10 +58,12 @@ def home(request):
     selected_part = None
     requirements = []
     installations = []
+    related_packages = []
     part_number = request.GET.get("part_number")
     if part_number:
         selected_part = get_object_or_404(Part, part_number=part_number)
         requirements = selected_part.requirements.all()
+        related_packages = selected_part.removal_packages.order_by("name", "pk")
         installations = selected_part.installations.prefetch_related(
             "drawing_refs"
         ).order_by("id")
@@ -73,6 +75,7 @@ def home(request):
             "selected_part": selected_part,
             "requirements": requirements,
             "installations": installations,
+            "related_packages": related_packages,
             "total_parts": total_parts,
             "query": query,
         },
@@ -349,7 +352,8 @@ def requirement_edit(request, pk):
     )
 
 
-def planning_request_create(request):
+@require_http_methods(["GET", "POST"])
+def planning_request_create(request, package_id=None):
     parts = Part.objects.sorted_for_planning().prefetch_related("requirements")
     if request.method == "POST":
         job_number = request.POST.get("job_number", "").strip()
@@ -388,7 +392,15 @@ def planning_request_create(request):
             "planning_message": "\n".join(lines).strip(),
             "email_subject": f"Planning Request - Job {job_number}".strip(),
         })
-    return render(request, "core/planning_request_form.html", {"parts": parts})
+    package = None
+    package_part_numbers = []
+    if package_id is not None:
+        from .models import RemovalPackage
+        package = get_object_or_404(RemovalPackage, pk=package_id)
+        package_part_numbers = list(package.parts.sorted_for_planning().values_list("pk", flat=True))
+    return render(request, "core/planning_request_form.html", {
+        "parts": parts, "package": package, "package_part_numbers": package_part_numbers,
+    })
 
 
 def planning_request_detail(request, pk):

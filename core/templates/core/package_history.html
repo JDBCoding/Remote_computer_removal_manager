@@ -1,0 +1,36 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-package-page">
+  <header class="rm-form-header rm-package-header">
+    <div>
+      <h1 class="rm-form-title">Package Revision History</h1>
+      <p class="rm-form-subtitle">{{ package.name }}</p>
+    </div>
+    <a href="{% url 'package_detail' package.pk %}" class="btn btn-secondary">Back to Package</a>
+  </header>
+  <section class="rm-form-panel rm-package-panel">
+    <p>These snapshots record package membership and notes at the time of each save. Part details are maintained separately.</p>
+    {% for revision in revisions %}
+    <article class="rm-package-history-item">
+      <div class="rm-package-heading-row">
+        <h2 class="rm-package-section-title">Revision {{ revision.number }}{% if revision.number == package.revision %} · Current{% endif %}</h2>
+        <span>{{ revision.created_at|date:"M j, Y H:i" }} UTC</span>
+      </div>
+      <p><strong>{{ revision.name }}</strong> · {% if revision.changed_by %}{{ revision.changed_by }}{% else %}Shop user (not signed in){% endif %}</p>
+      {% if revision.description %}<p class="rm-package-notes">{{ revision.description|linebreaksbr }}</p>{% endif %}
+      {% if revision.keywords %}<p class="rm-package-keywords">{{ revision.keywords }}</p>{% endif %}
+      <div class="rm-package-history-parts">
+        {% for number in revision.part_numbers %}<span>{{ number }}</span>{% empty %}<span>No parts saved</span>{% endfor %}
+      </div>
+    </article>
+    {% empty %}<p>No revisions recorded.</p>{% endfor %}
+    {% if revisions.has_other_pages %}
+    <nav class="rm-package-pagination" aria-label="Revision pages">
+      {% if revisions.has_previous %}<a class="btn btn-secondary" href="?page={{ revisions.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ revisions.number }} of {{ revisions.paginator.num_pages }}</span>
+      {% if revisions.has_next %}<a class="btn btn-secondary" href="?page={{ revisions.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% endif %}
+  </section>
+</section>
+{% endblock %}

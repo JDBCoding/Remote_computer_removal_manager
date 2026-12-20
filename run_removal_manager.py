@@ -59,7 +59,8 @@ def initialize(path):
     from django.core.management import call_command
     from django.db import connection
     from django.db.migrations.executor import MigrationExecutor
-    from core.models import Part, PartInstallation, DrawingReference, InstallationRequirement
+    from core.models import (Part, PartInstallation, DrawingReference, InstallationRequirement,
+                             RemovalPackage, RemovalPackageMember, RemovalPackageRevision)
     existing = path.exists() and path.stat().st_size > 0
     executor = MigrationExecutor(connection)
     targets = executor.loader.graph.leaf_nodes()
@@ -83,7 +84,8 @@ def initialize(path):
     if pending:
         call_command("migrate", interactive=False, verbosity=0)
     with connection.cursor() as cursor:
-        for model in (Part, PartInstallation, DrawingReference, InstallationRequirement):
+        for model in (Part, PartInstallation, DrawingReference, InstallationRequirement,
+                      RemovalPackage, RemovalPackageMember, RemovalPackageRevision):
             fields = connection.introspection.get_table_description(cursor, model._meta.db_table)
             if {f.name for f in fields} != {f.column for f in model._meta.local_fields}:
                 raise RuntimeError("Unexpected schema. Check the shop database before startup.")

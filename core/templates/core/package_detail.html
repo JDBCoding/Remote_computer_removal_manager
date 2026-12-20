@@ -1,0 +1,43 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-package-page">
+  <header class="rm-form-header rm-package-header">
+    <div>
+      <div class="rm-form-kicker">Removal package · Revision {{ package.revision }}</div>
+      <h1 class="rm-form-title">{{ package.name }}</h1>
+      <p class="rm-form-subtitle">Updated {{ package.updated_at|date:"M j, Y" }} · {{ parts|length }} associated part{{ parts|length|pluralize }}</p>
+    </div>
+    <div class="rm-action-row">
+      <a class="btn btn-secondary" href="{% url 'package_list' %}">All Packages</a>
+      <a class="btn btn-secondary" href="{% url 'package_edit' package.pk %}">Edit Package</a>
+      <a class="btn btn-secondary" href="{% url 'package_history' package.pk %}">Revision History</a>
+    </div>
+  </header>
+  <section class="rm-form-panel rm-package-panel">
+    {% if package.description %}<p class="rm-package-notes">{{ package.description|linebreaksbr }}</p>{% endif %}
+    {% if package.keywords %}<p class="rm-package-keywords"><strong>Keywords:</strong> {{ package.keywords }}</p>{% endif %}
+    <div class="alert alert-warning" role="note">This is a historical reference collection, not an approved list of required removals or a removal sequence. Verify every part and location against approved documentation before using the package.</div>
+    <div class="rm-package-heading-row">
+      <h2 class="rm-package-section-title">Associated Parts</h2>
+      {% if parts %}<a href="{% url 'package_plan' package.pk %}" class="btn btn-primary">Build Planning Request</a>{% endif %}
+    </div>
+    <div class="rm-package-members">
+      {% for part in parts %}
+      <article class="rm-package-member">
+        <div>
+          <a class="rm-package-number" href="{% url 'home' %}?part_number={{ part.pk|urlencode }}">{{ part.part_number }}</a>
+          <p>{{ part.description }}</p>
+          {% if part.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review — verify reference</span>{% endif %}
+        </div>
+        <div class="rm-package-member-locations">
+          {% for location in part.installations.all %}
+          <span>{% if location.name and location.name != "DEFAULT" %}{{ location.name }} · {% endif %}{% if location.sta %}STA {{ location.sta }} {% endif %}{% if location.bl %}BL {{ location.bl }} {% endif %}{% if location.wl %}WL {{ location.wl }}{% endif %}{% if not location.sta and not location.bl and not location.wl %}Location details not recorded{% endif %}</span>
+          {% empty %}<span>No installation locations recorded</span>{% endfor %}
+        </div>
+        <a class="btn btn-secondary btn-sm" href="{% url 'home' %}?part_number={{ part.pk|urlencode }}">View Part</a>
+      </article>
+      {% empty %}<p>No parts are associated with this package. Edit it to add references.</p>{% endfor %}
+    </div>
+  </section>
+</section>
+{% endblock %}

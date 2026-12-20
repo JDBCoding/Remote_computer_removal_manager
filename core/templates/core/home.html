@@ -44,6 +44,7 @@
             </a>
          </div>
       </form>
+      <a class="rm-package-shortcut" href="{% url 'package_list' %}">Browse Removal Packages <span aria-hidden="true">›</span></a>
       <div class="rm-status-panel">
          <div class="rm-status-label">
             Total Parts
@@ -88,6 +89,17 @@
                <div>Notes</div>
                <div>{{ selected_part.notes|default:"—" }}</div>
             </div>
+            <section class="rm-related-packages" aria-labelledby="related-packages-title">
+               <div class="rm-package-heading-row">
+                  <h3 id="related-packages-title">Related Removal Packages</h3>
+                  <a href="{% url 'package_create' %}?part={{ selected_part.pk|urlencode }}" class="btn btn-secondary btn-sm">New Package with This Part</a>
+               </div>
+               {% for package in related_packages %}
+               <a class="rm-package-related-link" href="{% url 'package_detail' package.pk %}">{{ package.name }} <span aria-hidden="true">›</span></a>
+               {% empty %}
+               <p class="text-muted">No packages include this part yet.</p>
+               {% endfor %}
+            </section>
             {% if installations %}
             {% for installation in installations %}
             <div class="card mt-3 rm-location-record">

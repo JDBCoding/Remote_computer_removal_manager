@@ -1,0 +1,80 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-package-page rm-package-editor-page">
+  <header class="rm-form-header">
+    <h1 class="rm-form-title">{% if package %}Edit Removal Package{% else %}New Removal Package{% endif %}</h1>
+    <p class="rm-form-subtitle">Group existing part references for a recurring job. Part records remain independent.</p>
+  </header>
+  <form method="post" class="rm-package-editor">
+    {% csrf_token %}
+    {{ form.revision }}
+    {{ form.revision.errors }}
+    <section class="rm-form-panel rm-package-panel">
+      {{ form.non_field_errors }}
+      {% if conflict %}<p><a href="{% url 'package_edit' package.pk %}">Reload latest package</a> — your unsaved changes are retained below for reference.</p>{% endif %}
+      <div class="rm-package-fields">
+        <div class="rm-field"><label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>{{ form.name }}{{ form.name.errors }}</div>
+        <div class="rm-field"><label for="{{ form.keywords.id_for_label }}">{{ form.keywords.label }}</label>{{ form.keywords }}{{ form.keywords.errors }}</div>
+        <div class="rm-field rm-field-full"><label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>{{ form.description }}{{ form.description.errors }}</div>
+      </div>
+    </section>
+    <section class="rm-form-panel rm-package-panel">
+      <div class="rm-package-heading-row">
+        <h2 class="rm-package-section-title">Choose Existing Parts</h2>
+        <span class="rm-selected-count" id="package-selected-count" role="status">{{ selected_parts|length }} selected</span>
+      </div>
+      <p>Select up to {{ max_parts }} existing parts. Membership does not imply an order of removal.</p>
+      {{ form.parts.errors }}
+      {% if all_parts %}
+      <div class="rm-package-picker-controls">
+        <div><label class="form-label" for="package-part-filter">Filter by part number or description</label><input type="search" id="package-part-filter" class="form-control" placeholder="Filter parts"></div>
+        <label class="rm-package-selected-toggle"><input type="checkbox" id="package-show-selected"> Show selected only</label>
+      </div>
+      <fieldset id="package-part-options" class="rm-package-options">
+        <legend class="rm-visually-hidden">Available parts</legend>
+        {% for part in all_parts %}
+        <label class="rm-package-option" for="pkg-part-{{ forloop.counter }}">
+          <input type="checkbox" name="parts" id="pkg-part-{{ forloop.counter }}" value="{{ part.pk }}" {% if part.pk in selected_parts %}checked{% endif %}>
+          <span><strong>{{ part.part_number }}</strong><span class="rm-package-option-desc">{{ part.description }}</span>{% if part.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review</span>{% endif %}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      <p id="package-no-match" class="text-muted" hidden>No parts match the current filter.</p>
+      {% else %}
+      <p>No existing parts are available. <a href="{% url 'add_part' %}">Add a part</a> first.</p>
+      {% endif %}
+    </section>
+    <div class="rm-form-actions">
+      <button type="submit" class="btn btn-primary" {% if conflict or not all_parts %}disabled{% endif %}>Save Package</button>
+      <a href="{% if package %}{% url 'package_detail' package.pk %}{% else %}{% url 'package_list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
+    </div>
+  </form>
+</section>
+<script>
+(function () {
+    const fieldset = document.getElementById("package-part-options");
+    if (!fieldset) return;
+    const filter = document.getElementById("package-part-filter");
+    const selectedOnly = document.getElementById("package-show-selected");
+    const count = document.getElementById("package-selected-count");
+    const noMatch = document.getElementById("package-no-match");
+    const rows = Array.from(fieldset.querySelectorAll(".rm-package-option"));
+    function update() {
+        const query = filter.value.trim().toLowerCase();
+        let selected = 0, visible = 0;
+        rows.forEach(row => {
+            const checked = row.querySelector("input").checked;
+            if (checked) selected++;
+            row.hidden = (!row.textContent.toLowerCase().includes(query) || (selectedOnly.checked && !checked));
+            if (!row.hidden) visible++;
+        });
+        count.textContent = selected + " selected";
+        noMatch.hidden = visible > 0;
+    }
+    filter.addEventListener("input", update);
+    selectedOnly.addEventListener("change", update);
+    fieldset.addEventListener("change", update);
+    update();
+})();
+</script>
+{% endblock %}

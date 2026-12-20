@@ -82,7 +82,6 @@ def main():
             page.get_by_label("What would you like us to know?").fill("Synthetic feedback message")
             page.get_by_role("button", name="Send Feedback").click()
             expect(page.get_by_text("Your feedback was saved", exact=False)).to_be_visible()
-            assert SoftwareFeedback.objects.filter(subject="Synthetic browser feedback", email_status="not_configured").count() == 1
             page.get_by_role("link", name="Return Home").click()
             for width in (1440, 768, 390):
                 page.set_viewport_size({"width": width, "height": 900})
@@ -165,6 +164,8 @@ def main():
             expect(page.get_by_text("Pending deletion review", exact=True)).to_be_visible()
             assert not errors, errors
             browser.close()
+        # Django ORM must run outside Playwright's async context.
+        assert SoftwareFeedback.objects.filter(subject="Synthetic browser feedback", email_status="not_configured").count() == 1
         # Two sessions edit the same revision concurrently; only one can commit.
         from urllib.error import HTTPError
         pkg = RemovalPackage.objects.get(name="Synthetic recurring group")

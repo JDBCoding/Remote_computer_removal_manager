@@ -41,7 +41,7 @@ def main():
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    env = dict(os.environ, RM_BIND="127.0.0.1", RM_PORT=str(port), RM_ALLOWED_HOSTS="127.0.0.1", RM_UPDATE_CHECK="0", RM_SMTP_HOST="", RM_SMTP_FROM="", RM_REVIEW_EMAIL="")
+    env = dict(os.environ, RM_BIND="127.0.0.1", RM_PORT=str(port), RM_ALLOWED_HOSTS="127.0.0.1", RM_UPDATE_CHECK="0", RM_SMTP_HOST="", RM_SMTP_FROM="", RM_REVIEW_EMAIL="", RM_FEEDBACK_EMAIL="")
     base = f"http://127.0.0.1:{port}"
     exe = Path("dist/RemovalManager/RemovalManager.exe").resolve()
     log = data / "packaged-smoke.log"
@@ -60,10 +60,13 @@ def main():
                     time.sleep(.5)
             else:
                 raise RuntimeError("Packaged server did not start")
-            for asset in ("workstation.css", "industrial.css"):
+            for asset in ("workstation.css", "industrial.css", "aerospace.css"):
                 with urlopen(base + "/static/core/" + asset, timeout=5) as response:
                     assert response.status == 200
                     assert len(response.read()) > 100
+            with urlopen(base + "/contact/", timeout=5) as response:
+                body = response.read().decode()
+                assert "Contact Me" in body and "Feedback email is not configured" in body
             snapshots = sorted((data / "backups").glob("shop-*.sqlite3"))
             assert snapshots, "No startup backup"
             with closing(sqlite3.connect(snapshots[-1].as_uri() + "?mode=ro", uri=True)) as db:

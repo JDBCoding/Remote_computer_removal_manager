@@ -225,3 +225,85 @@ class NotificationTests(TestCase):
         with patch.dict("os.environ", {"RM_SMTP_HOST": "", "RM_SMTP_FROM": "", "RM_REVIEW_EMAIL": ""}), patch("core.notifications.get_connection") as connection:
             deliver_pending()
             connection.assert_not_called()
+
+
+class FeedbackTests(TestCase):
+    config = {
+        "RM_SMTP_HOST": "synthetic.example.invalid",
+        "RM_SMTP_PORT": "587",
+        "RM_SMTP_FROM": "sender@example.invalid",
+        "RM_FEEDBACK_EMAIL": "feedback@example.invalid",
+        "RM_SMTP_USER": "",
+        "RM_SMTP_PASSWORD": "",
+    }
+    payload = {
+        "category": "idea", "subject": "Synthetic feature",
+        "message": "Make the synthetic interface easier to use.",
+        "reply_email": "tester@example.invalid",
+    }
+
+    def test_link_and_unconfigured_form_do_not_contact_network(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", {"RM_SMTP_HOST": "", "RM_SMTP_FROM": "", "RM_FEEDBACK_EMAIL": ""}), patch("core.feedback.get_connection") as connection:
+            self.assertContains(self.client.get(reverse("home")), "Contact Me")
+            response = self.client.get(reverse("contact"))
+            self.assertContains(response, "Feedback email is not configured")
+            response = self.client.post(reverse("contact"), self.payload)
+            self.assertContains(response, "Feedback email is not configured", status_code=503)
+            connection.assert_not_called()
+
+    def test_invalid_feedback_rejected(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", self.config), patch("core.feedback.get_connection") as connection:
+            for changes in ({"category": "invalid"}, {"subject": ""}, {"message": " "},
+                            {"message": "X" * 2001}, {"reply_email": "not an email"}):
+                response = self.client.post(reverse("contact"), dict(self.payload, **changes))
+                self.assertEqual(response.status_code, 400)
+            connection.assert_not_called()
+
+    def test_feedback_uses_fixed_configured_recipient_and_plain_text(self):
+        from unittest.mock import patch
+        from django.core import mail
+        from django.core.mail import get_connection
+        backend = get_connection("django.core.mail.backends.locmem.EmailBackend")
+        with patch.dict("os.environ", self.config), patch("core.feedback.get_connection", return_value=backend) as connection:
+            response = self.client.post(reverse("contact"), dict(self.payload, recipient="another@example.invalid"), follow=True)
+            self.assertContains(response, "Your feedback was sent")
+            self.assertEqual(len(mail.outbox), 1)
+            message = mail.outbox[0]
+            self.assertEqual(message.to, ["feedback@example.invalid"])
+            self.assertEqual(message.from_email, "sender@example.invalid")
+            self.assertEqual(message.reply_to, ["tester@example.invalid"])
+            self.assertEqual(message.subject, "Removal Manager: software feedback")
+            self.assertIn("Improvement or feature idea", message.body)
+            self.assertIn(self.payload["message"], message.body)
+            self.assertEqual(message.content_subtype, "plain")
+            connection.assert_called_once()
+            self.assertTrue(connection.call_args.kwargs["use_tls"])
+            # Prevent an immediate duplicate submission by the same browser.
+            response = self.client.post(reverse("contact"), self.payload)
+            self.assertEqual(response.status_code, 429)
+            self.assertEqual(len(mail.outbox), 1)
+
+    def test_failed_relay_does_not_claim_success_and_preserves_text(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ", self.config), patch("core.feedback.get_connection", side_effect=OSError("Synthetic failure")):
+            response = self.client.post(reverse("contact"), self.payload)
+            self.assertContains(response, "Your message was not sent", status_code=503)
+            self.assertContains(response, self.payload["message"], status_code=503)
+            self.assertNotIn("feedback_sent_at", self.client.session)
+
+    def test_feedback_requires_csrf(self):
+        from django.test import Client
+        from unittest.mock import patch
+        with patch.dict("os.environ", self.config), patch("core.feedback.get_connection") as connection:
+            response = Client(enforce_csrf_checks=True).post(reverse("contact"), self.payload)
+            self.assertEqual(response.status_code, 403)
+            connection.assert_not_called()
+
+    def test_invalid_smtp_configuration_is_disabled(self):
+        from unittest.mock import patch
+        from core.feedback import feedback_configuration
+        for changes in ({"RM_FEEDBACK_EMAIL": "not an address"}, {"RM_SMTP_PORT": "0"}, {"RM_SMTP_PORT": "bad"}):
+            with patch.dict("os.environ", dict(self.config, **changes)):
+                self.assertIsNone(feedback_configuration())

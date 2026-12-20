@@ -1,9 +1,10 @@
 from django.urls import path
-from . import views, updates
+from . import views, updates, feedback
 
 
 urlpatterns = [
     path('software-updates/', updates.update_status, name='software_updates'),
+    path('contact/', feedback.contact, name='contact'),
     path('', views.home, name='home'),
     path("how-to-use/", views.how_to_use, name="how_to_use"),
     path("part/<str:pk>/flag/", views.flag_part, name="flag_part"),

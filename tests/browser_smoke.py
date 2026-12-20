@@ -24,7 +24,8 @@ def main():
         assert cursor.fetchone()[0].lower() == "wal"
     connection.close()
     base = "http://127.0.0.1:8765"
-    server = subprocess.Popen([sys.executable, "manage.py", "runserver", "127.0.0.1:8765", "--noreload"])
+    server = subprocess.Popen([sys.executable, "manage.py", "runserver", "127.0.0.1:8765", "--noreload"],
+                              env=dict(os.environ, RM_SMTP_HOST="", RM_SMTP_FROM="", RM_FEEDBACK_EMAIL=""))
     try:
         for _ in range(50):
             try:
@@ -66,6 +67,19 @@ def main():
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/") else route.abort())
             page.goto(base)
+            expect(page.get_by_role("link", name="Contact Me")).to_be_visible()
+            page.get_by_role("link", name="Contact Me").click()
+            expect(page.get_by_role("heading", name="Contact Me")).to_be_visible()
+            expect(page.get_by_role("button", name="Send Feedback")).to_be_disabled()
+            expect(page.get_by_text("Feedback email is not configured")).to_be_visible()
+            page.get_by_role("link", name="Return Home").click()
+            for width in (1440, 768, 390):
+                page.set_viewport_size({"width": width, "height": 900})
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Home horizontal overflow at {width}px"
+                page.get_by_role("link", name="Contact Me").click()
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), f"Feedback horizontal overflow at {width}px"
+                page.get_by_role("link", name="Return Home").click()
+            page.set_viewport_size({"width": 1440, "height": 900})
             page.locator("#partSearch").fill("BROWSER-DWG")
             page.get_by_role("button", name="Search", exact=True).click()
             page.locator("#partSelect").select_option("BROWSER-001")

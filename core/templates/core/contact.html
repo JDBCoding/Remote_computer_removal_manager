@@ -1,0 +1,34 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-contact-page">
+  <header class="rm-form-header">
+    <div>
+      <h1 class="rm-form-title">Contact Me</h1>
+      <p class="rm-form-subtitle">Report a problem or suggest an improvement to Removal Manager.</p>
+    </div>
+  </header>
+  <section class="rm-form-panel rm-contact-panel">
+    {% if error %}
+      <div class="alert alert-danger" role="alert">{{ error }}</div>
+    {% elif not feedback_available %}
+      <div class="alert alert-warning" role="status">Feedback email is not configured. Ask your administrator to enable it.</div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+      <div class="form-field">
+        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+      </div>
+      {% endfor %}
+      <p class="rm-feedback-hint">Software feedback only. Do not include aircraft data, part or drawing numbers, credentials, or other restricted information.</p>
+      <div class="rm-action-row">
+        <button type="submit" class="btn btn-primary" {% if not feedback_available %}disabled{% endif %}>Send Feedback</button>
+        <a href="{% url 'home' %}" class="btn btn-secondary">Return Home</a>
+      </div>
+    </form>
+  </section>
+</section>
+{% endblock %}

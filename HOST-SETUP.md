@@ -17,3 +17,22 @@ This is a development test package, not an approved production release.
 7. Stop the host before maintenance. Do not overwrite an existing database or replace a running executable. Use a separate test data directory when evaluating a new build.
 
 Email and update checks are optional and require approved configuration. No real email or internal network validation is included in CI. Automatic update installation and rollback are not yet implemented.
+
+## Contact Me (optional)
+The Contact Me link accepts software bug reports, feature ideas and general feedback.
+It uses the same approved TLS SMTP relay configuration as deletion-review mail, but a separate
+recipient. There is no default recipient and no email is sent unless explicitly configured.
+
+For authorized on-site testing, set these environment variables before launching the host:
+```powershell
+$env:RM_SMTP_HOST = "<approved SMTP relay>"
+$env:RM_SMTP_PORT = "587"
+$env:RM_SMTP_FROM = "<approved sender address>"
+$env:RM_FEEDBACK_EMAIL = "<your approved recipient address>"
+# If the approved relay requires authentication, configure RM_SMTP_USER and RM_SMTP_PASSWORD securely.
+```
+Use only approved internal routing and synthetic feedback during testing. Do not put credentials,
+aircraft data, part or drawing identifiers, or other restricted information into feedback.
+The form sends plain-text feedback to the fixed configured recipient; it cannot send attachments
+or change the recipient. If email is unavailable, the form explains the failure and preserves the
+entered text. Real delivery requires authorized on-site validation.

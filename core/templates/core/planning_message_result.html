@@ -6,7 +6,7 @@
                <div class="rm-form-kicker">Planning Output</div>
                <h1 class="rm-form-title">Planning Data Collects Request</h1>
                <p class="rm-form-subtitle">
-                    Copy this message and paste into Teams or send by email.
+                    Review the request, then copy it into Teams or open an email draft. Nothing is sent automatically.
                </p>
           </div>
      </header>
@@ -15,14 +15,14 @@
           <pre
                id="planning-message" class="rm-planning-message">{% if planning_message %}{{ planning_message }}{% else %}{{ message }}{% endif %}</pre>
           <div class="rm-form-actions">
-               <button type="button" id="copy-planning" class="btn btn-primary">Copy Message</button>
+               <button type="button" id="copy-planning" class="btn btn-primary">Copy Message for Teams</button>
                <span id="copy-status" role="status"></span>
-               <a class="btn btn-secondary" href="{% url 'planning_request_create' %}">
-                    Create Another
+               <a class="btn btn-secondary" href="{% url 'workspace' %}">
+                    New Removal Workspace
                </a>
                <a class="btn btn-primary"
                     href="mailto:?subject={{ email_subject|urlencode }}&body={% if planning_message %}{{ planning_message|urlencode }}{% else %}{{ message|urlencode }}{% endif %}">
-                    Email This
+                    Open Email Draft
                </a>
                <a class="btn btn-dark" href="{% url 'home' %}">
                     Return Home
@@ -37,7 +37,7 @@ document.getElementById("copy-planning").addEventListener("click", async functio
     try {
         if (!navigator.clipboard || !window.isSecureContext) throw new Error("Clipboard unavailable");
         await navigator.clipboard.writeText(message.textContent);
-        status.textContent = "Copied.";
+        status.textContent = "Copied. Paste into your approved Teams conversation or email.";
     } catch (error) {
         const selection = window.getSelection();
         const range = document.createRange();
@@ -47,7 +47,7 @@ document.getElementById("copy-planning").addEventListener("click", async functio
         try {
             if (document.execCommand("copy")) {
                 selection.removeAllRanges();
-                status.textContent = "Copied.";
+                status.textContent = "Copied. Paste into your approved Teams conversation or email.";
                 return;
             }
         } catch (error) {}

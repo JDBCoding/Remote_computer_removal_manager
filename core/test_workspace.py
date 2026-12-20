@@ -20,6 +20,12 @@ class WorkspaceTests(TestCase):
         response = self.client.post(reverse("planning_request_create"), {**self.data(), "workspace":"1"})
         self.assertContains(response, "Removal Log: 123456")
         self.assertContains(response, "TORQUE")
+    def test_transfer_displays_general_note_label(self):
+        InstallationRequirement.objects.create(part=self.part, requirement_type="GEN_NOTE", note="Synthetic note")
+        response = self.client.post(reverse("workspace"), self.data())
+        self.assertEqual(response.status_code, 200)
+        self.assertIn({"type": "General Note", "note": "Synthetic note"},
+                      response.context["rows"][0]["requirements"])
     def test_duplicate_operations_rejected(self):
         data = self.data(); data["operations"] = ["10","10"]
         self.assertEqual(self.client.post(reverse("workspace"), data).status_code, 400)

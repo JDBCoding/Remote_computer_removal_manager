@@ -122,6 +122,24 @@ class PartWorkflowTests(TestCase):
         self.assertNotIn("SYNTHETIC-STA", message)
         self.assertNotIn("SYNTHETIC-DWG", message)
 
+    def test_general_note_requirement_can_be_added_and_displayed(self):
+        url = reverse("edit_requirements", args=[self.part.pk])
+        self.assertContains(self.client.get(url), "General Note")
+        response = self.client.post(url, {
+            "requirement_type": "GEN_NOTE", "note": "Synthetic general note",
+        })
+        self.assertEqual(response.status_code, 302)
+        req = self.part.requirements.get(requirement_type="GEN_NOTE")
+        self.assertEqual(req.get_requirement_type_display(), "General Note")
+        self.assertEqual(req.note, "Synthetic general note")
+        self.assertContains(self.client.get(url), "General Note")
+        self.assertContains(self.client.get(reverse("home"), {"part_number": self.part.pk}), "General Note")
+        response = self.client.post(reverse("planning_request_create"), {
+            "parts": [self.part.pk], "operations": ["010"], "job_number": "TEST",
+        })
+        self.assertIn("General Note - Synthetic general note", response.context["planning_message"])
+        self.assertNotIn("GEN_NOTE", response.context["planning_message"])
+
     def test_planning_same_part_multiple_operations(self):
         InstallationRequirement.objects.create(part=self.part, requirement_type="SEAL")
         response = self.client.post(reverse("planning_request_create"), {

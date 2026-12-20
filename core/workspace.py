@@ -57,7 +57,7 @@ def workspace(request, package_id=None):
                      "flagged": bool(part.deletion_flagged_at),
                      "xml_reference": bool(location and (location.xml_source_id or location.name.startswith("XML reference "))),
                      "fields": fields,
-                     "requirements": [{"type": r.requirement_type, "note": r.note}
+                     "requirements": [{"type": r.get_requirement_type_display(), "note": r.note}
                                       for r in part.requirements.all()]})
     return render(request, "core/workspace_transfer.html",
                   {"rows": rows, "log": log,

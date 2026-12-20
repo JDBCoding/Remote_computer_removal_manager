@@ -399,7 +399,7 @@ def planning_request_create(request, package_id=None):
                           "Planning please add the following data collect/s:"])
             requirements = list(part.requirements.all())
             for req in requirements:
-                lines.append(f"- {req.requirement_type}" + (f" - {req.note}" if req.note else ""))
+                lines.append(f"- {req.get_requirement_type_display()}" + (f" - {req.note}" if req.note else ""))
             if not requirements:
                 lines.append("- (No requirements listed)")
             lines.append("")
@@ -486,7 +486,7 @@ def generate_planning_message(request):
             reqs = part.requirements.all()
             if reqs:
                 for req in reqs:
-                    line = f"    - {req.requirement_type}"
+                    line = f"    - {req.get_requirement_type_display()}"
                     if req.note:
                         line += f" — {req.note}"
                     lines.append(line)

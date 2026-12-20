@@ -14,7 +14,8 @@ INSTALLATION_REQUIREMENTS = [
     ("FINISH", "FINISH"),
     ("RETEST", "RETEST"),
     ("DCMA", "DCMA"),
-    ("OTHER", "OTHER")
+    ("OTHER", "OTHER"),
+    ("GEN_NOTE", "General Note")
     
 ]
 
@@ -146,7 +147,7 @@ class InstallationRequirement(models.Model):
     note = models.TextField(blank=True)  # <-- Add this
 
     def __str__(self):
-        return f"{self.part.part_number} - {self.requirement_type}"
+        return f"{self.part.part_number} - {self.get_requirement_type_display()}"
 
 
 class PlanningRequest(models.Model):

@@ -56,7 +56,7 @@
 <ul class="list-group mb-4">
    {% for req in requirements %}
    <li class="list-group-item">
-      <strong>{{ req.requirement_type }}</strong>
+      <strong>{{ req.get_requirement_type_display }}</strong>
       {% if req.note %}
       <br><small class="text-muted">{{ req.note }}</small>
       {% endif %}

@@ -1,5 +1,12 @@
 {% extends "core/base.html" %}
 {% block content %}
+<style>
+#transfer-fields { display: grid; gap: .35rem; }
+#transfer-fields .transfer-line { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr) auto; align-items: center; gap: .5rem; }
+#transfer-fields .transfer-line label { margin: 0; font-size: .875rem; }
+#transfer-fields .transfer-line input, #transfer-fields .transfer-line button { min-height: 2rem; padding: .3rem .5rem; margin: 0; }
+@media (max-width: 560px) { #transfer-fields .transfer-line { grid-template-columns: minmax(0, 1fr) auto; } #transfer-fields .transfer-line label { grid-column: 1 / -1; } }
+</style>
 <section class="rm-form-page">
 <header class="rm-form-header"><div><div class="rm-form-kicker">Operations preparation / 02</div><h1 class="rm-form-title">Removal Workspace · MESCI Transfer</h1><p class="rm-form-subtitle">Removal log {{ log }} · {{ rows|length }} operations</p></div></header>
 <section class="rm-form-panel">
@@ -52,16 +59,16 @@
    $("flag").textContent = [row.flagged ? "Pending deletion review — verify this reference before use." : "", row.xml_reference ? "XML-derived boom reference: verify calculated location and drawing candidates against approved engineering data before transfer." : ""].filter(Boolean).join(" ");
    const fields = $("transfer-fields"); fields.replaceChildren();
    row.fields.forEach((f,i) => {
-     const line = document.createElement("div"); line.className = "rm-form-grid rm-form-grid-2 rm-requirement-editor";
+     const line = document.createElement("div"); line.className = "transfer-line";
      const label = document.createElement("label"); label.textContent = f.label;
-     const value = document.createElement("input"); value.className = "form-control"; value.readOnly = true; value.value = f.value; value.placeholder = "Not recorded"; label.append(value);
-     const button = document.createElement("button"); button.type = "button"; button.className = "btn btn-secondary"; button.disabled = !f.value;
-     const key = index + ":" + i; button.textContent = copied.has(key) ? "Copied — copy again" : "Copy";
+     const value = document.createElement("input"); value.className = "form-control"; value.readOnly = true; value.value = f.value; value.placeholder = "Not recorded"; value.id = "transfer-value-" + i; label.htmlFor = value.id;
+     const button = document.createElement("button"); button.type = "button"; button.className = "btn btn-secondary"; button.disabled = !f.value; button.setAttribute("aria-label", "Copy " + f.label);
+     const key = index + ":" + i; button.textContent = copied.has(key) ? "Copied" : "Copy";
      button.addEventListener("click", async () => {
-       const ok = await copy(f.value); if (ok) { copied.add(key); button.textContent = "Copied — copy again"; }
+       const ok = await copy(f.value); if (ok) { copied.add(key); button.textContent = "Copied"; }
        $("copy-status").textContent = ok ? f.label + " copied." : "Copy unavailable. Select the value and press Ctrl+C.";
      });
-     line.append(label, button); fields.append(line);
+     line.append(label, value, button); fields.append(line);
    });
    const req = $("requirements"); req.replaceChildren();
    (row.requirements.length ? row.requirements.map(r => r.type + (r.note ? " — " + r.note : "")) : ["No requirements recorded — verify approved documentation."]).forEach(s => { const li = document.createElement("li"); li.textContent = s; req.append(li); });

@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import Part, PartInstallation, DrawingReference
-from .parts_xml_import import NS, FIELDS
+from .parts_xml_import import NS, FIELDS, read_rows, analyze
 
 
 def xml_fixture(invalid=False):
@@ -75,3 +75,34 @@ class XmlImportAdminTests(TestCase):
         self.assertNotEqual(first.context["token"], second.context["token"])
         self.client.post(self.url, {"action": "confirm", "token": first.context["token"]})
         self.assertEqual(Part.objects.count(), 0)
+
+class MultiWorksheetParserTests(TestCase):
+    def workbook(self, headers_per_sheet):
+        book = Element(NS + "Workbook")
+        values = dict(zip(FIELDS, ["TEST-001", "Synthetic part", "TEST-DWG", "", "", "1", "3", "2", "4", "3", "5"]))
+        for i, headers in enumerate(headers_per_sheet):
+            sheet = SubElement(book, NS + "Worksheet", {NS + "Name": f"Sheet{i + 1}"})
+            table = SubElement(sheet, NS + "Table")
+            for cells in [headers, [values.get(key, "") for key in headers]]:
+                row = SubElement(table, NS + "Row")
+                for value in cells:
+                    SubElement(SubElement(row, NS + "Cell"), NS + "Data").text = value
+        return tostring(book)
+
+    def test_selects_complete_sheet_not_first_report(self):
+        raw = self.workbook([["Instance Id Path", *FIELDS[:5]], list(reversed(FIELDS))])
+        headers, _ = read_rows(raw)
+        self.assertEqual(headers, list(reversed(FIELDS)))
+        report = analyze(raw)
+        self.assertFalse(report["errors"])
+        self.assertEqual(report["records"][0]["mid"], (2.0, 3.0, 4.0))
+
+    def test_rejects_two_complete_sheets(self):
+        raw = self.workbook([list(FIELDS), list(reversed(FIELDS))])
+        with self.assertRaisesRegex(ValueError, "More than one worksheet"):
+            read_rows(raw)
+
+    def test_missing_coordinate_columns_remain_unmapped(self):
+        raw = self.workbook([list(FIELDS[:5]), ["Other", "Notes"]])
+        with self.assertRaisesRegex(ValueError, "Map required field: X min"):
+            analyze(raw)

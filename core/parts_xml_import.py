@@ -17,6 +17,35 @@ def normalize(s):
 def clean(s):
     return s.strip().split()[0].upper() if s.strip() else ""
 
+def _table_rows(table):
+    rows = []
+    for row in table.findall(f"{NS}Row"):
+        values = []
+        for cell in row.findall(f"{NS}Cell"):
+            idx = int(cell.get(NS + "Index", len(values) + 1))
+            if idx <= len(values) or idx > 512:
+                raise ValueError("Invalid cell index.")
+            values.extend([""] * (idx - len(values) - 1))
+            values.append(cell.findtext(NS + "Data", default=""))
+        if any(v.strip() for v in values):
+            rows.append(values)
+    return rows
+
+
+def _header_candidate(rows):
+    # Header may follow a title or proprietary notice.
+    known = {normalize(s) for s in FIELDS}
+    required = {normalize(s) for s in FIELDS if s not in OPTIONAL}
+    candidates = []
+    for i, row in enumerate(rows[:30]):
+        if len(row) < 2:
+            continue
+        normalized = list(map(normalize, row))
+        unique = {h for h in normalized if normalized.count(h) == 1}
+        candidates.append((len(required & unique), len(known & unique), -i))
+    return max(candidates, default=None)
+
+
 def read_rows(raw):
     if len(raw) > MAX_BYTES:
         raise ValueError("File exceeds 20 MB.")
@@ -27,28 +56,39 @@ def read_rows(raw):
         root = ET.fromstring(raw)
     except ET.ParseError as exc:
         raise ValueError("Invalid SpreadsheetML XML.") from exc
-    tables = root.findall(f"{NS}Worksheet/{NS}Table")
-    if len(tables) != 1:
-        raise ValueError("Expected one SpreadsheetML worksheet.")
-    rows = []
-    for row in tables[0].findall(f"{NS}Row"):
-        values = []
-        for cell in row.findall(f"{NS}Cell"):
-            idx = int(cell.get(NS + "Index", len(values) + 1))
-            if idx <= len(values) or idx > 512:
-                raise ValueError("Invalid cell index.")
-            values.extend([""] * (idx - len(values) - 1))
-            values.append(cell.findtext(NS + "Data", default=""))
-        if any(v.strip() for v in values):
-            rows.append(values)
-    if not rows:
-        raise ValueError("No rows found.")
-    # Header may follow a title or proprietary notice.
-    known = {normalize(s) for s in FIELDS}
-    candidates = [(len(known.intersection(map(normalize, row))), i) for i, row in enumerate(rows[:30]) if len(row) >= 2]
+    if root.tag != NS + "Workbook":
+        raise ValueError("Expected a SpreadsheetML Workbook.")
+    sheets = root.findall(f"{NS}Worksheet")
+    if not sheets:
+        raise ValueError("No SpreadsheetML worksheets found.")
+    candidates = []
+    required_count = len(set(FIELDS) - OPTIONAL)
+    for sheet in sheets:
+        tables = sheet.findall(f"{NS}Table")
+        if not tables:
+            continue
+        if len(tables) != 1:
+            raise ValueError("A worksheet contains multiple tables; unable to select safely.")
+        rows = _table_rows(tables[0])
+        score = _header_candidate(rows)
+        if score is not None:
+            candidates.append((score, rows))
     if not candidates:
-        raise ValueError("No header found.")
-    header_index = max(candidates, key=lambda pair: (pair[0], -pair[1]))[1]
+        raise ValueError("No worksheet with a usable header row was found.")
+    complete = [(score, rows) for score, rows in candidates if score[0] == required_count]
+    if len(complete) > 1:
+        raise ValueError("More than one worksheet contains all required part and XYZ columns. Cannot choose one safely.")
+    if complete:
+        score, rows = complete[0]
+    else:
+        # Keep manual mapping available for a single best candidate, but do not
+        # silently select between equally plausible worksheets.
+        best = max(score[:2] for score, _ in candidates)
+        matches = [(score, rows) for score, rows in candidates if score[:2] == best]
+        if len(matches) != 1:
+            raise ValueError("No unique parts worksheet found. Multiple worksheets have equally matching headers.")
+        score, rows = matches[0]
+    header_index = -score[2]
     return rows[header_index], rows[header_index + 1:]
 
 def detect(headers):

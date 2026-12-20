@@ -50,7 +50,7 @@
    $("jump").value = String(index); $("previous").disabled = index === 0; $("next").disabled = index === rows.length-1;
    $("part-heading").textContent = "OP " + row.op + " / " + row.number + " — " + row.description;
    $("location").textContent = "Installation location: " + row.location;
-   $("flag").textContent = row.flagged ? "Pending deletion review — verify this reference before use." : "";
+   $("flag").textContent = [row.flagged ? "Pending deletion review — verify this reference before use." : "", row.xml_reference ? "XML-derived boom reference: verify calculated location and drawing candidates against approved engineering data before transfer." : ""].filter(Boolean).join(" ");
    $("prepared").checked = done.has(index); $("build-plan").disabled = done.size !== rows.length;
    const fields = $("transfer-fields"); fields.replaceChildren();
    row.fields.forEach((f,i) => {

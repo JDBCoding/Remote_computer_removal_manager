@@ -91,11 +91,16 @@ class PartInstallation(models.Model):
        blank=True,
        default='DEFAULT'
    )
+   xml_source_id = models.CharField(max_length=24, null=True, blank=True, editable=False)
+   xml_source_data = models.JSONField(default=dict, blank=True, editable=False)
    sta = models.CharField(max_length=20, blank=True)
    bl = models.CharField(max_length=20, blank=True)
    wl = models.CharField(max_length=20, blank=True)
    notes = models.TextField(blank=True)
    created_at = models.DateTimeField(auto_now_add=True)
+   class Meta:
+       constraints = [models.UniqueConstraint(fields=["part", "xml_source_id"], name="unique_part_xml_source_id")]
+
    def __str__(self):
        return f"{self.part.part_number} - {self.name}"
 

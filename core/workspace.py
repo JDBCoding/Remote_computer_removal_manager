@@ -55,6 +55,7 @@ def workspace(request, package_id=None):
         rows.append({"number": number, "description": part.description, "op": op,
                      "location": location.name if location else "Not recorded",
                      "flagged": bool(part.deletion_flagged_at),
+                     "xml_reference": bool(location and (location.xml_source_id or location.name.startswith("XML reference "))),
                      "fields": fields,
                      "requirements": [{"type": r.requirement_type, "note": r.note}
                                       for r in part.requirements.all()]})

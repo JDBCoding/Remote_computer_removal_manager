@@ -76,8 +76,8 @@ def xml_import_view(model_admin, request):
             cache.delete(key)
             return redirect("admin:core_part_changelist")
         if action == "confirm":
-            if not state["reviewed"]:
-                messages.error(request, "Review a valid preview before importing.")
+            if not state["reviewed"] or request.POST.get("coordinate_review") != "yes":
+                messages.error(request, "Review the calculated boom coordinates and acknowledge the conversion before importing.")
                 return redirect("admin:core_part_import_xml")
             try:
                 report = importer.analyze(state["raw"], state["mapping"])
@@ -88,7 +88,7 @@ def xml_import_view(model_admin, request):
                 messages.error(request, "Import failed. No changes were committed. Review the file and try again.")
                 return redirect("admin:core_part_import_xml")
             cache.delete(key)
-            messages.success(request, f"XML import complete: {counts['parts']} new parts, {counts['locations']} new reference locations, {counts['drawings']} new drawing references.")
+            messages.success(request, f"XML import complete: {counts['parts']} new parts, {counts['locations']} new boom locations, {counts['repaired']} previous XML locations corrected, {counts['unchanged']} unchanged, {counts['drawings']} new drawing references.")
             return redirect("admin:core_part_changelist")
 
     if state:
@@ -104,7 +104,9 @@ def xml_import_view(model_admin, request):
         if action != "preview" or form.is_valid():
             try:
                 report = importer.analyze(state["raw"], state["mapping"])
-                state["reviewed"] = bool(report["records"]) and not report["errors"]
+                changes, conflicts = importer.preview_locations(report)
+                context.update(location_changes=changes, location_conflicts=conflicts[:50], conflict_count=len(conflicts))
+                state["reviewed"] = bool(report["records"]) and not report["errors"] and not conflicts
             except (ValueError, OverflowError) as exc:
                 context["mapping_error"] = str(exc)
                 state["reviewed"] = False

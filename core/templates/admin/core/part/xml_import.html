@@ -2,7 +2,7 @@
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; <a href="{{ return_url }}">Parts</a> &rsaquo; Import XML</div>{% endblock %}
 {% block content %}
 <p>Upload the original SpreadsheetML XML export. Column order does not matter. Existing part descriptions and installation requirements are preserved.</p>
-<p><strong>Reference only:</strong> source XYZ midpoints are stored in location notes; STA, BL and WL are not populated until a verified conversion is available. Drawing sheet and revision are not inferred.</p>
+<p><strong>Boom parts only:</strong> source airplane True XYZ midpoints are converted to boom STA, BL and WL (three decimal places). Location notes are left untouched; legacy generated XML notes are removed. Original XYZ and bounds are retained only as internal import metadata. The conversion is provisional and must be checked against authorized engineering data. Drawing sheet and revision are not inferred.</p>
 <form method="post" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="action" value="upload">
@@ -25,13 +25,15 @@
 <h2>Import preview</h2>
 <p>{{ report.source_count }} source rows &middot; {{ report.parts }} distinct parts &middot; {{ report.locations }} reference locations &middot; {{ report.drawings }} drawing references &middot; {{ report.duplicates }} combined duplicate rows</p>
 <p>Counts above describe the file, not necessarily new database records.</p>
+{% if location_changes %}<p><strong>Database changes:</strong> {{ location_changes.new }} new boom locations &middot; {{ location_changes.repair }} previously imported locations to correct &middot; {{ location_changes.unchanged }} unchanged &middot; {{ location_changes.conflict }} conflicts.</p>{% endif %}
+{% if location_conflicts %}<p class="errornote">{{ conflict_count }} existing-location conflicts. Import blocked to protect existing data.</p><ul>{% for conflict in location_conflicts %}<li>{{ conflict }}</li>{% endfor %}</ul>{% endif %}
 {% if errors %}<p class="errornote">{{ report.errors|length }} invalid rows. Import blocked. Showing up to 50 errors.</p><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
 {% if warnings %}<p>{{ report.warnings|length }} warnings. Showing up to 50.</p><ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
 {% if sample %}
 <p>First {{ sample|length }} reference locations:</p>
 <div style="overflow-x:auto"><table>
-<thead><tr><th>Part number</th><th>Description</th><th>Source XYZ midpoint</th><th>Drawing candidates</th></tr></thead>
-<tbody>{% for row in sample %}<tr><td>{{ row.pn }}</td><td>{{ row.description }}</td><td>{{ row.mid|join:", " }}</td><td>{{ row.drawings|join:", " }}</td></tr>{% endfor %}</tbody>
+<thead><tr><th>Part number</th><th>Description</th><th>Location name</th><th>Source XYZ midpoint</th><th>Boom STA</th><th>Boom BL</th><th>Boom WL</th><th>Action</th><th>Drawing candidates</th></tr></thead>
+<tbody>{% for row in sample %}<tr><td>{{ row.pn }}</td><td>{{ row.description }}</td><td>{% if row.location_name == 'DEFAULT' %}—{% else %}{{ row.location_name }}{% endif %}</td><td>{{ row.mid|join:", " }}</td><td>{{ row.boom.0 }}</td><td>{{ row.boom.1 }}</td><td>{{ row.boom.2 }}</td><td>{{ row.location_action }}</td><td>{{ row.drawings|join:", " }}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endif %}
 {% endif %}
@@ -40,7 +42,7 @@
   {% csrf_token %}
   <input type="hidden" name="token" value="{{ token }}">
   <div class="submit-row">
-    {% if can_import %}<button type="submit" name="action" value="confirm" class="default">Confirm import</button>{% endif %}
+    {% if can_import %}<label><input type="checkbox" name="coordinate_review" value="yes"> I checked the calculated boom coordinates against applicable reference data and understand the conversion is provisional.</label> <button type="submit" name="action" value="confirm" class="default">Confirm boom import / repair</button>{% endif %}
     <button type="submit" name="action" value="cancel">Cancel upload</button>
   </div>
 </form>

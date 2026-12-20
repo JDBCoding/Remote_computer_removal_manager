@@ -10,10 +10,10 @@ from .models import Part, PartInstallation, DrawingReference
 from .parts_xml_import import NS, FIELDS, read_rows, analyze
 
 
-def xml_fixture(invalid=False):
+def xml_fixture(invalid=False, part_number="TEST-001", description="Synthetic part"):
     book = Element(NS + "Workbook")
     table = SubElement(SubElement(book, NS + "Worksheet"), NS + "Table")
-    data = dict(zip(FIELDS, ["TEST-001", "Synthetic part", "TEST-DWG", "", "", "1", "3", "2", "4", "3", "5"]))
+    data = dict(zip(FIELDS, [part_number, description, "TEST-DWG", "", "", "1", "3", "2", "4", "3", "5"]))
     if invalid:
         data["X min"] = "invalid"
     order = list(reversed(FIELDS))
@@ -55,6 +55,24 @@ class XmlImportAdminTests(TestCase):
         self.client.post(self.url, {"action": "confirm", "token": preview.context["token"]})
         self.assertEqual(PartInstallation.objects.count(), 1)
         self.assertEqual(DrawingReference.objects.count(), 1)
+
+    def test_long_part_number_and_description_are_preserved(self):
+        pn = "TEST-IDENTIFIER-123456789"
+        description = "SYNTHETIC LONG DESCRIPTION " * 5
+        preview = self.client.post(self.url, {"action": "upload", "xml_file": xml_fixture(part_number=pn, description=description)})
+        self.assertTrue(preview.context["can_import"])
+        self.client.post(self.url, {"action": "confirm", "token": preview.context["token"]})
+        part = Part.objects.get(pk=pn)
+        self.assertEqual(part.description, description.strip())
+        self.assertEqual(part.installations.count(), 1)
+
+    def test_oversized_values_are_reported_without_truncation(self):
+        raw = xml_fixture(part_number="Z" * 65).read()
+        report = analyze(raw)
+        self.assertIn("Part number is 65 characters; maximum is 64.", report["errors"][0])
+        raw = xml_fixture(description="Z" * 256).read()
+        report = analyze(raw)
+        self.assertIn("Part description is 256 characters; maximum is 255.", report["errors"][0])
 
     def test_invalid_rows_block_import(self):
         preview = self.upload(invalid=True)

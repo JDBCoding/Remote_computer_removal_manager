@@ -129,9 +129,17 @@ def analyze(raw, mapping=None):
             return row[idx] if idx is not None and idx < len(row) else ""
         try:
             pn = clean(get(FIELDS[0]))
-            description = get(FIELDS[1])
-            if not pn or len(pn) > 15 or not description.strip() or len(description) > 60:
-                raise ValueError("Missing or oversized part number/description.")
+            description = get(FIELDS[1]).strip().upper()
+            pn_limit = Part._meta.get_field("part_number").max_length
+            description_limit = Part._meta.get_field("description").max_length
+            if not pn:
+                raise ValueError("Missing part number.")
+            if len(pn) > pn_limit:
+                raise ValueError(f"Part number is {len(pn)} characters; maximum is {pn_limit}.")
+            if not description:
+                raise ValueError("Missing part description.")
+            if len(description) > description_limit:
+                raise ValueError(f"Part description is {len(description)} characters; maximum is {description_limit}.")
             drawings = list(dict.fromkeys(clean(s) for f in FIELDS[2:5] for s in get(f).split("<") if clean(s)))
             if any(len(d) > 50 for d in drawings):
                 raise ValueError("Oversized drawing number.")

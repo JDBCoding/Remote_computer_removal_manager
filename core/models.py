@@ -53,8 +53,8 @@ class PartQuerySet(models.QuerySet):
 class Part(models.Model):
    objects = PartQuerySet.as_manager()
    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
-   part_number = models.CharField(max_length=15, primary_key=True)
-   description = models.TextField(max_length=60, blank=False)
+   part_number = models.CharField(max_length=64, primary_key=True)
+   description = models.TextField(max_length=255, blank=False)
    notes = models.TextField(blank=True)
    deletion_reason = models.TextField(blank=True)
    deletion_flagged_at = models.DateTimeField(null=True, blank=True)

@@ -1,4 +1,6 @@
 from django.contrib import admin, messages
+from django.urls import path
+from .admin_xml import xml_import_view
 from .feedback import feedback_configuration, send_feedback_email, DeliveryUncertain
 
 
@@ -22,6 +24,14 @@ class LocationInline(admin.TabularInline):
 
 @admin.register(Part)
 class PartAdmin(admin.ModelAdmin):
+    change_list_template = "admin/core/part/xml_change_list.html"
+
+    def get_urls(self):
+        return [path("import-xml/", self.admin_site.admin_view(self.import_xml), name="core_part_import_xml")] + super().get_urls()
+
+    def import_xml(self, request):
+        return xml_import_view(self, request)
+
     list_display = ("part_number", "description", "deletion_flagged_at", "deletion_notified_at")
     list_filter = ("deletion_flagged_at",)
     readonly_fields = ("deletion_reason", "deletion_flagged_at", "deletion_notified_at")

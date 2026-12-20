@@ -1,0 +1,49 @@
+{% extends "admin/base_site.html" %}
+{% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; <a href="{{ return_url }}">Parts</a> &rsaquo; Import XML</div>{% endblock %}
+{% block content %}
+<p>Upload the original SpreadsheetML XML export. Column order does not matter. Existing part descriptions and installation requirements are preserved.</p>
+<p><strong>Reference only:</strong> source XYZ midpoints are stored in location notes; STA, BL and WL are not populated until a verified conversion is available. Drawing sheet and revision are not inferred.</p>
+<form method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="upload">
+  {{ upload_form.as_p }}
+  <div class="submit-row"><input type="submit" value="Upload and preview"></div>
+</form>
+{% if mapping_form %}
+<h2>Column mapping</h2>
+<p>Check the detected headers. Change a mapping only if necessary, then select Update preview.</p>
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="action" value="preview">
+  <input type="hidden" name="token" value="{{ token }}">
+  {{ mapping_form.as_p }}
+  {% if mapping_error %}<p class="errornote">{{ mapping_error }}</p>{% endif %}
+  <div class="submit-row"><input type="submit" value="Update preview"></div>
+</form>
+{% endif %}
+{% if report %}
+<h2>Import preview</h2>
+<p>{{ report.source_count }} source rows &middot; {{ report.parts }} distinct parts &middot; {{ report.locations }} reference locations &middot; {{ report.drawings }} drawing references &middot; {{ report.duplicates }} combined duplicate rows</p>
+<p>Counts above describe the file, not necessarily new database records.</p>
+{% if errors %}<p class="errornote">{{ report.errors|length }} invalid rows. Import blocked. Showing up to 50 errors.</p><ul>{% for error in errors %}<li>{{ error }}</li>{% endfor %}</ul>{% endif %}
+{% if warnings %}<p>{{ report.warnings|length }} warnings. Showing up to 50.</p><ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
+{% if sample %}
+<p>First {{ sample|length }} reference locations:</p>
+<div style="overflow-x:auto"><table>
+<thead><tr><th>Part number</th><th>Description</th><th>Source XYZ midpoint</th><th>Drawing candidates</th></tr></thead>
+<tbody>{% for row in sample %}<tr><td>{{ row.pn }}</td><td>{{ row.description }}</td><td>{{ row.mid|join:", " }}</td><td>{{ row.drawings|join:", " }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% endif %}
+{% if token %}
+<form method="post">
+  {% csrf_token %}
+  <input type="hidden" name="token" value="{{ token }}">
+  <div class="submit-row">
+    {% if can_import %}<button type="submit" name="action" value="confirm" class="default">Confirm import</button>{% endif %}
+    <button type="submit" name="action" value="cancel">Cancel upload</button>
+  </div>
+</form>
+{% endif %}
+<p><a href="{{ return_url }}">Back to Parts</a></p>
+{% endblock %}

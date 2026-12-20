@@ -3,7 +3,6 @@ import hashlib
 import math
 import re
 import xml.etree.ElementTree as ET
-from collections import defaultdict
 from django.db import transaction
 from .models import Part, PartInstallation, DrawingReference
 
@@ -118,6 +117,8 @@ def analyze(raw, mapping=None):
 
 @transaction.atomic
 def import_records(report):
+    if not report["records"]:
+        raise ValueError("No importable records.")
     if report["errors"]:
         raise ValueError("Resolve invalid rows before importing.")
     counts = dict(parts=0, locations=0, drawings=0)

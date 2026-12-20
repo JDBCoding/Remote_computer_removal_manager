@@ -2,6 +2,7 @@
 import secrets
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
@@ -50,6 +51,7 @@ def xml_import_view(model_admin, request):
         **model_admin.admin_site.each_context(request),
         "opts": model_admin.model._meta,
         "title": "Import parts from XML",
+        "conversion_validated": settings.RM_BOOM_CONVERSION_VALIDATED,
         "upload_form": UploadForm(),
         "return_url": reverse("admin:core_part_changelist"),
     }
@@ -76,7 +78,7 @@ def xml_import_view(model_admin, request):
             cache.delete(key)
             return redirect("admin:core_part_changelist")
         if action == "confirm":
-            if not state["reviewed"] or request.POST.get("coordinate_review") != "yes":
+            if not state["reviewed"] or (not settings.RM_BOOM_CONVERSION_VALIDATED and request.POST.get("coordinate_review") != "yes"):
                 messages.error(request, "Review the calculated boom coordinates and acknowledge the conversion before importing.")
                 return redirect("admin:core_part_import_xml")
             try:

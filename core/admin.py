@@ -1,6 +1,7 @@
 from django.contrib import admin, messages
 from django.urls import path
 from .admin_xml import xml_import_view
+from .location_names import refresh_location_names
 from .feedback import feedback_configuration, send_feedback_email, DeliveryUncertain
 
 
@@ -29,6 +30,10 @@ class PartAdmin(admin.ModelAdmin):
     def get_urls(self):
         return [path("import-xml/", self.admin_site.admin_view(self.import_xml), name="core_part_import_xml")] + super().get_urls()
 
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        refresh_location_names(form.instance)
+
     def import_xml(self, request):
         return xml_import_view(self, request)
 
@@ -56,6 +61,24 @@ class LocationAdmin(admin.ModelAdmin):
     list_display = ("part", "name", "sta", "bl", "wl")
     search_fields = ("part__part_number", "name")
     inlines = [DrawingInline]
+
+    def save_model(self, request, obj, form, change):
+        old_part = PartInstallation.objects.filter(pk=obj.pk).values_list("part_id", flat=True).first() if change else None
+        super().save_model(request, obj, form, change)
+        refresh_location_names(obj.part)
+        if old_part and old_part != obj.part_id:
+            refresh_location_names(Part.objects.get(pk=old_part))
+
+    def delete_model(self, request, obj):
+        part = obj.part
+        super().delete_model(request, obj)
+        refresh_location_names(part)
+
+    def delete_queryset(self, request, queryset):
+        parts = list(Part.objects.filter(pk__in=queryset.values("part_id")))
+        super().delete_queryset(request, queryset)
+        for part in parts:
+            refresh_location_names(part)
 
 
 @admin.register(SoftwareFeedback)

@@ -16,6 +16,7 @@ from .models import (
     PlanningRequest,
     PlanningRequestItem,
 )
+from .location_names import refresh_location_names, directional_names, display_name
 from .forms import (
     PartForm,
     PartInstallationForm,
@@ -67,6 +68,11 @@ def home(request):
         installations = selected_part.installations.prefetch_related(
             "drawing_refs"
         ).order_by("id")
+        installations = list(installations)
+        names = directional_names([(loc.sta, loc.bl, loc.wl) for loc in installations])
+        for loc, calculated in zip(installations, names):
+            loc.relative_name = display_name(loc.name, calculated)
+            loc.name_needs_review = calculated is None
     return render(
         request,
         "core/home.html",
@@ -160,6 +166,7 @@ def add_part(request):
                             rev=rev,
                             note=note,
                         )
+            refresh_location_names(part)
             formsset.instance = part
             formsset.save()
             return redirect(reverse("home") + "?" + urlencode({"part_number": part.pk}))
@@ -217,6 +224,7 @@ def edit_part(request, pk):
             installation_formset.save()
             for drawings in active:
                 drawings.save()
+            refresh_location_names(part)
             if request.POST.get("add_location") == "1":
                 return redirect("add_install_location", pk=part.pk)
             from django.urls import reverse
@@ -248,6 +256,7 @@ def add_install_location(request, pk):
         location.save()
         drawings.instance = location
         drawings.save()
+        refresh_location_names(part)
         return redirect(reverse("home") + "?" + urlencode({"part_number": part.pk}))
     return render(request, "core/add_location.html", {
         "part": part, "form": form, "drawings": drawings,

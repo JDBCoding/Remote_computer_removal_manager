@@ -41,6 +41,7 @@ class PartInstallationForm(forms.ModelForm):
    class Meta:
        model = PartInstallation
        fields = ["name", "sta", "bl", "wl", "notes"]
+       help_texts = {"name": "Optional. Directional names are calculated automatically when coordinates distinguish locations."}
        widgets = {
            "name": forms.TextInput(attrs={"class": "form-control"}),
            "sta": forms.TextInput(attrs={"class": "form-control"}),

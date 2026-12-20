@@ -57,3 +57,23 @@ Remove the membership first if a part must be removed following the authorized r
 A package is a user-curated historical reference, not an approved instruction or removal
 sequence. Mechanics must review every prefilled planning entry and supply operation numbers
 themselves, using approved source documents to verify applicability.
+
+
+### Trusted XML location imports
+
+The original XML export is trusted for source geometry. Removal Manager keeps
+source identity and XYZ bounds in internal metadata, converts to boom coordinates
+and calculates relative names from all locations for a part. New location notes
+remain blank; re-uploading the original export repairs matching legacy records
+without discarding mechanic notes. Unclear names need review. The provisional
+naming tolerance is 0.100 coordinate units, not a manufacturing tolerance.
+
+Before enabling automatic converted-location verification, compare the existing
+boom conversion against independent known reference locations, including signed
+BL, forward/aft STA and upper/lower WL, and verify units and applicability.
+Naming assumes increasing STA is aft, increasing signed BL is right, and
+increasing WL is upper. After the local administrator validates the transform
+and directions, set `RM_BOOM_CONVERSION_VALIDATED=1` in the host's local .env
+and restart. This removes the per-import conversion acknowledgement. Otherwise
+the source is marked verified but the conversion remains provisional. This is
+not an inspection, an installation authorization, or a QA buyoff.

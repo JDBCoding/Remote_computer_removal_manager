@@ -6,6 +6,7 @@ import xml.etree.ElementTree as ET
 from django.db import transaction
 from django.db.models import Q
 from .models import Part, PartInstallation, DrawingReference
+from .location_names import directional_names, display_name, refresh_location_names
 
 NS = "{urn:schemas-microsoft-com:office:spreadsheet}"
 FIELDS = ("Part Number", "Part Name", "Part Number (top level)", "Part Number (next higher)", "Part Number (assembly)", "X min", "X max", "Y min", "Y max", "Z min", "Z max")
@@ -200,7 +201,7 @@ def source_note(rec):
 
 
 def source_metadata(rec):
-    return {"mid": list(rec["mid"]), "bounds": list(rec["bounds"]), "conversion": CONVERSION_VERSION}
+    return {"mid": list(rec["mid"]), "bounds": list(rec["bounds"]), "conversion": CONVERSION_VERSION, "source_verified": True}
 
 
 def remove_legacy_notes(rec, notes):
@@ -237,7 +238,7 @@ def plan_locations(report):
             status, issue = "conflict", "More than one matching XML location."
         elif loc is None:
             status = "new"
-        elif loc.xml_source_id and loc.xml_source_data != source_metadata(rec):
+        elif loc.xml_source_id and {k: v for k, v in loc.xml_source_data.items() if k != "source_verified"} != {k: v for k, v in source_metadata(rec).items() if k != "source_verified"}:
             status, issue = "conflict", "Existing XML source metadata differs from this export."
         elif not loc.xml_source_id and not (loc.notes == source_note(rec) or loc.notes.startswith(source_note(rec) + "\n")):
             status, issue = "conflict", "Existing location source notes do not match this export."
@@ -255,10 +256,26 @@ def preview_locations(report):
     plan = plan_locations(report)
     counts = {status: 0 for status in ("new", "repair", "unchanged", "conflict")}
     conflicts = []
+    # Include all current locations for each part, not just rows in this upload.
+    by_part = {}
+    for loc in PartInstallation.objects.filter(part_id__in={rec["pn"] for rec, _, _, _ in plan}):
+        by_part.setdefault(loc.part_id, {})[loc.pk] = (loc.name, (loc.sta, loc.bl, loc.wl), None)
+    for index, (rec, loc, status, _) in enumerate(plan):
+        if status != "conflict":
+            group = by_part.setdefault(rec["pn"], {})
+            group[loc.pk if loc else ("new", index)] = (loc.name if loc else "DEFAULT", rec["boom"], rec)
+    for group in by_part.values():
+        entries = list(group.values())
+        names = directional_names([entry[1] for entry in entries])
+        for (existing, _, rec), name in zip(entries, names):
+            if rec is not None:
+                rec["location_name"] = display_name(existing, name)
+                if name is None:
+                    rec["location_name"] = (rec["location_name"] if rec["location_name"] != "DEFAULT" else "Review location")
     for rec, loc, status, issue in plan:
         counts[status] += 1
         rec["location_action"] = status
-        rec["location_name"] = loc.name if loc and not loc.name.startswith("XML reference ") else boom_location_name(rec)
+        rec.setdefault("location_name", "Review location")
         if issue:
             conflicts.append(f"{rec['pn']} / {source_identity(rec)}: {issue}")
     return counts, conflicts
@@ -275,9 +292,11 @@ def import_records(report):
     if any(status == "conflict" for _, _, status, _ in plan):
         raise ValueError("Existing XML location conflicts must be resolved before import.")
     counts = dict(parts=0, locations=0, repaired=0, unchanged=0, drawings=0)
+    affected_parts = {}
     for rec, loc, status, _ in plan:
         part, created = Part.objects.get_or_create(part_number=rec["pn"], defaults={"description": rec["description"]})
         counts["parts"] += created
+        affected_parts[part.pk] = part
         sta, bl, wl = rec["boom"]
         if status == "new":
             loc = PartInstallation.objects.create(part=part, name=boom_location_name(rec), xml_source_id=source_key(rec),
@@ -293,9 +312,14 @@ def import_records(report):
             loc.save(update_fields=["sta", "bl", "wl", "notes", "xml_source_id", "xml_source_data", "name"])
             counts["repaired"] += 1
         else:
+            if not loc.xml_source_data.get("source_verified"):
+                loc.xml_source_data = source_metadata(rec)
+                loc.save(update_fields=["xml_source_data"])
             counts["unchanged"] += 1
         for dwg in rec["drawings"]:
             if not loc.drawing_refs.filter(dwg__iexact=dwg).exists():
                 DrawingReference.objects.create(installation=loc, dwg=dwg, sht="", rev="")
                 counts["drawings"] += 1
+    for part in affected_parts.values():
+        refresh_location_names(part)
     return counts

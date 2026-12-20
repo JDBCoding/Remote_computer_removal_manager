@@ -106,10 +106,13 @@
                <div class="card-body">
                   <h3 class="rm-page-title rm-location-title">
                      Installation Location{% if installations|length > 1 %} {{ forloop.counter }}{% endif %}
-                     {% if installation.name and installation.name != "DEFAULT" %}
-                     : {{ installation.name }}
+                     {% if installation.relative_name and installation.relative_name != "DEFAULT" %}
+                     : {{ installation.relative_name }}
+                     {% elif installation.name_needs_review %}: Review location
                      {% endif %}
                   </h3>
+                  {% if installation.xml_location_status %}<p class="text-muted">{{ installation.xml_location_status }}</p>{% endif %}
+                  {% if installation.name_needs_review and installation.relative_name != "DEFAULT" %}<p class="text-muted">Relative location needs review.</p>{% endif %}
                   <div class="spec-grid">
                      <div>STA</div>
                      <div>{{ installation.sta|default:"—" }}</div>

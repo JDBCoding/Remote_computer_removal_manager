@@ -3,7 +3,7 @@ from xml.etree.ElementTree import Element, SubElement, tostring
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Part, PartInstallation, DrawingReference
@@ -63,6 +63,14 @@ class XmlImportAdminTests(TestCase):
         preview = self.upload()
         self.client.post(self.url, {"action": "confirm", "token": preview.context["token"]})
         self.assertEqual(Part.objects.count(), 0)
+
+    @override_settings(RM_BOOM_CONVERSION_VALIDATED=True)
+    def test_validated_conversion_needs_no_per_import_acknowledgement(self):
+        preview = self.upload()
+        self.assertNotContains(preview, 'name="coordinate_review"')
+        self.client.post(self.url, {"action": "confirm", "token": preview.context["token"]})
+        loc = PartInstallation.objects.get()
+        self.assertEqual(loc.xml_location_status, "Verified XML location")
 
     def test_repair_legacy_location_in_place(self):
         rec = analyze(xml_fixture().read())["records"][0]

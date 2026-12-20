@@ -2,7 +2,7 @@
 {% block breadcrumbs %}<div class="breadcrumbs"><a href="{% url 'admin:index' %}">Home</a> &rsaquo; <a href="{{ return_url }}">Parts</a> &rsaquo; Import XML</div>{% endblock %}
 {% block content %}
 <p>Upload the original SpreadsheetML XML export. Column order does not matter. Existing part descriptions and installation requirements are preserved.</p>
-<p><strong>Boom parts only:</strong> source airplane True XYZ midpoints are converted to boom STA, BL and WL (three decimal places). Location notes are left untouched; legacy generated XML notes are removed. Original XYZ and bounds are retained only as internal import metadata. The conversion is provisional and must be checked against authorized engineering data. Drawing sheet and revision are not inferred.</p>
+<p><strong>Boom parts only:</strong> source airplane True XYZ midpoints are converted to boom STA, BL and WL (three decimal places). Location notes are left untouched; legacy generated XML notes are removed. Original XYZ and bounds are retained only as internal import metadata. The XML export is treated as a verified source. {% if conversion_validated %}The local administrator has enabled the validated conversion.{% else %}The conversion is provisional and must be checked against authorized engineering data.{% endif %} Directional names are calculated relative to all locations for the same part; unclear arrangements are flagged for review. Drawing sheet and revision are not inferred.</p>
 <form method="post" enctype="multipart/form-data">
   {% csrf_token %}
   <input type="hidden" name="action" value="upload">
@@ -42,7 +42,7 @@
   {% csrf_token %}
   <input type="hidden" name="token" value="{{ token }}">
   <div class="submit-row">
-    {% if can_import %}<label><input type="checkbox" name="coordinate_review" value="yes"> I checked the calculated boom coordinates against applicable reference data and understand the conversion is provisional.</label> <button type="submit" name="action" value="confirm" class="default">Confirm boom import / repair</button>{% endif %}
+    {% if can_import %}{% if not conversion_validated %}<label><input type="checkbox" name="coordinate_review" value="yes"> I checked the calculated boom coordinates against applicable reference data and understand the conversion is provisional.</label>{% endif %} <button type="submit" name="action" value="confirm" class="default">Confirm boom import / repair</button>{% endif %}
     <button type="submit" name="action" value="cancel">Cancel upload</button>
   </div>
 </form>

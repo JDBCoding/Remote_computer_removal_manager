@@ -101,6 +101,24 @@ class PartInstallation(models.Model):
    class Meta:
        constraints = [models.UniqueConstraint(fields=["part", "xml_source_id"], name="unique_part_xml_source_id")]
 
+   @property
+   def xml_location_status(self):
+       """Trust applies to source data, not a manually edited coordinate or buyoff."""
+       if not self.xml_source_data.get("source_verified"):
+           return ""
+       from django.conf import settings
+       from .parts_xml_import import boom_coordinates, CONVERSION_VERSION
+       try:
+           matches = (self.xml_source_data.get("conversion") == CONVERSION_VERSION
+                      and (self.sta, self.bl, self.wl) == boom_coordinates(self.xml_source_data["mid"]))
+       except (KeyError, TypeError, ValueError, OverflowError):
+           matches = False
+       if not matches:
+           return "Verified XML source · location coordinates changed; review needed."
+       if settings.RM_BOOM_CONVERSION_VALIDATED:
+           return "Verified XML location"
+       return "Verified XML source · coordinate conversion provisional."
+
    def __str__(self):
        return f"{self.part.part_number} - {self.name}"
 

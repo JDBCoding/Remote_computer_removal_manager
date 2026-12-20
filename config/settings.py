@@ -49,6 +49,10 @@ def local_secret():
 
 
 SECRET_KEY = local_secret()
+# Enable only after the local administrator has validated the specific boom
+# transform, units, and signed axis directions against applicable source data.
+RM_BOOM_CONVERSION_VALIDATED = os.getenv("RM_BOOM_CONVERSION_VALIDATED") == "1"
+
 DEBUG = os.getenv("RM_DEBUG") == "1" and not getattr(sys, "frozen", False)
 ALLOWED_HOSTS = [host.strip() for host in os.getenv(
     "RM_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]"

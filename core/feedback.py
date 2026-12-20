@@ -1,7 +1,11 @@
 """Store software feedback locally and email it through an explicitly configured relay."""
+import json
 import logging
 import os
 import time
+import subprocess
+import sys
+from pathlib import Path
 
 from django import forms
 from django.contrib import messages
@@ -30,6 +34,16 @@ class FeedbackForm(forms.Form):
 
 
 def feedback_configuration():
+    mode = os.getenv("RM_FEEDBACK_TRANSPORT", "smtp").strip().lower()
+    if mode == "outlook":
+        recipient = os.getenv("RM_FEEDBACK_EMAIL", "").strip()
+        try:
+            validate_email(recipient)
+        except ValidationError:
+            return None
+        return ("outlook", recipient) if sys.platform == "win32" else None
+    if mode != "smtp":
+        return None
     host = os.getenv("RM_SMTP_HOST", "").strip()
     sender = os.getenv("RM_SMTP_FROM", "").strip()
     recipient = os.getenv("RM_FEEDBACK_EMAIL", "").strip()
@@ -47,13 +61,16 @@ def feedback_configuration():
 
 
 def send_feedback_email(feedback, config):
-    host, port, sender, recipient = config
     body = (f"Feedback ID: {feedback.pk}\n"
             f"Feedback type: {feedback.get_category_display()}\n"
             f"Subject: {feedback.subject}\n\n"
             f"{feedback.message}")
     if feedback.reply_email:
         body += f"\n\nReply email: {feedback.reply_email}"
+    if len(config) == 2 and config[0] == "outlook":
+        send_outlook(config[1], body)
+        return
+    host, port, sender, recipient = config
     with get_connection(backend="django.core.mail.backends.smtp.EmailBackend",
                         host=host, port=port,
                         username=os.getenv("RM_SMTP_USER", ""),
@@ -64,6 +81,45 @@ def send_feedback_email(feedback, config):
                              reply_to=[feedback.reply_email] if feedback.reply_email else None)
         if email.send() != 1:
             raise OSError("Feedback delivery did not complete")
+
+
+
+class DeliveryUncertain(OSError):
+    """The mail client may have accepted the message; do not retry blindly."""
+
+
+# Fixed script; all message data travels as JSON on stdin, never as executable code.
+OUTLOOK_SCRIPT = r"""
+$ErrorActionPreference = 'Stop'
+try {
+    $data = [Console]::In.ReadToEnd() | ConvertFrom-Json
+    $outlook = New-Object -ComObject Outlook.Application
+    $mail = $outlook.CreateItem(0)
+    $mail.To = $data.recipient
+    $mail.Subject = 'Removal Manager: software feedback'
+    $mail.Body = $data.body
+    if (-not $mail.Recipients.ResolveAll()) { throw 'Recipient not resolved' }
+} catch { exit 2 }
+try { $mail.Send() } catch { exit 3 }
+exit 0
+"""
+
+
+def send_outlook(recipient, body):
+    executable = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "WindowsPowerShell" / "v1.0" / "powershell.exe"
+    try:
+        result = subprocess.run(
+            [str(executable), "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", OUTLOOK_SCRIPT],
+            input=json.dumps({"recipient": recipient, "body": body}, ensure_ascii=True),
+            encoding="ascii", errors="replace", capture_output=True, timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise DeliveryUncertain("Outlook submission timed out") from exc
+    if result.returncode == 2:
+        raise OSError("Outlook could not prepare the message")
+    if result.returncode != 0:
+        raise DeliveryUncertain("Outlook submission could not be confirmed")
 
 
 @require_http_methods(["GET", "POST"])
@@ -95,6 +151,10 @@ def contact(request):
                 else:
                     try:
                         send_feedback_email(feedback, config)
+                    except DeliveryUncertain:
+                        logger.warning("Software feedback email submission could not be confirmed.")
+                        email_status = "pending"
+                        messages.warning(request, f"Your feedback was saved (#{feedback.pk}), but email submission could not be confirmed. No need to submit again.")
                     except (OSError, ValueError):
                         logger.warning("Software feedback email delivery failed.")
                         email_status = "failed"

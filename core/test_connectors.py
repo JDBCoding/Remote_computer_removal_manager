@@ -1,6 +1,7 @@
 from decimal import Decimal
 from io import BytesIO
 from urllib.parse import parse_qs, urlsplit
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -170,6 +171,36 @@ class ConnectorTests(TestCase):
         self.assertEqual(entries[0]["label"], "TEST-C01 (Example wrapped label)")
         self.assertEqual(entries[0]["pages"], [1, 2])
 
+    def test_refresh_existing_hirf_notes_and_display_once(self):
+        c = self.create()
+        params = dict(drawing="TEST-DWG", sheet="1", revision="A",
+                      filename="test.pdf", raw=b"synthetic")
+        replace_reference(**params, coordinate_system="airplane",
+                          pages=["1.2.3 TEST-C01 (Old label) ....... 10"])
+        replace_reference(**params, coordinate_system="boom",
+                          pages=["1.2.4 TEST-OTHER (Other) ....... 11"])
+        req = c.requirements.get(automatic=True)
+        req.note = "Old noisy PDF page listing"
+        req.save()
+        manual = c.requirements.create(requirement_type="BOND", note="Keep me")
+        url = reverse("admin:core_hirfreference_upload")
+        self.assertEqual(self.client.post(url, {"action": "refresh_saved"}).status_code, 302)
+        admin = get_user_model().objects.create_superuser(username="refresh-admin", password="test")
+        self.client.force_login(admin)
+        with patch("core.hirf.extract_text", side_effect=[
+                ["1.2.3 TEST-C01 (Full mixed-case label) ....... 10"],
+                ["1.2.4 TEST-OTHER (Other) ....... 11"]]):
+            self.assertRedirects(self.client.post(url, {"action": "refresh_saved"}),
+                                 reverse("admin:core_hirfreference_changelist"))
+        req.refresh_from_db()
+        self.assertEqual(req.note, "1.2.3 TEST-C01 (Full mixed-case label)")
+        self.assertEqual(c.requirements.filter(automatic=True).count(), 1)
+        self.assertTrue(c.requirements.filter(pk=manual.pk, note="Keep me").exists())
+        response = self.client.get(reverse("connector_home"), {"connector": c.pk})
+        self.assertContains(response, req.note, count=1)
+        self.assertContains(response, "TEST-DWG SHT 1 REV A")
+        self.assertNotContains(response, "Old noisy PDF page listing")
+
     def test_flag_and_admin_reference_permissions(self):
         c = self.create()
         self.assertEqual(self.client.post(reverse("connector_flag", args=[c.pk]), {"reason": "Review"}).status_code, 302)
@@ -294,3 +325,4 @@ class ConnectorTests(TestCase):
         self.assertFalse(report["records"])
         with self.assertRaises(ValueError):
             import_connector(report)
+

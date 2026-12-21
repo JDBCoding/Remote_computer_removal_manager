@@ -1,6 +1,6 @@
 {% extends "admin/base_site.html" %}
 {% block content %}
-<p>Import a SpreadsheetML connector point export (Point Id, X-coord, Y-coord, Z-coord). Column order may vary. Component suffixes _T and _V are removed, and all component points are grouped by connector ID to calculate one bounding midpoint. IDs ending in J or JK are excluded. Solid Id is ignored. Boom locations are converted for MESCI; original airplane midpoints are retained for IVT. Existing coordinates are overwritten, HIRF is rechecked, and manual M/W, drawings, notes and other requirements are preserved. Confirm the correct coordinate system before importing.</p>
+<p>Import a SpreadsheetML connector point export (Point Id, X-coord, Y-coord, Z-coord). Column order may vary. Component suffixes _T and _V and trailing numeric instance suffixes (such as .1) are removed, and all component points are grouped by connector ID to calculate one bounding midpoint. IDs ending in J or JK are excluded. Solid Id is ignored. Boom locations are converted for MESCI; original airplane midpoints are retained for IVT. Existing coordinates are overwritten, HIRF is rechecked, and manual M/W, drawings, notes and other requirements are preserved. Confirm the correct coordinate system before importing.</p>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="action" value="upload"><input type="submit" value="Upload and preview"></form>
 {% if report %}
 <h2>Preview: {{ report.records|length }} connectors, {{ report.errors|length }} errors</h2>
@@ -10,7 +10,7 @@
 <p>All other identifier letters are retained. Review the remaining IDs before confirming.</p>
 {% for error in errors %}<p class="errornote">{{ error }}</p>{% endfor %}
 <table><thead><tr><th>Connector</th><th>Component rows</th><th>Saved STA / BL / WL</th><th>Airplane XYZ (IVT)</th></tr></thead><tbody>
-{% for record in sample %}<tr><td>{{ record.id }}</td><td>{{ record.component_rows }}</td><td>{{ record.coordinates|join:" / " }}</td><td>{{ record.meta.mid|join:" / " }}</td></tr>{% endfor %}
+{% for record in sample %}<tr><td>{{ record.id }}</td><td>{{ record.component_rows }}</td><td>{{ record.coordinates|join:" / " }}</td><td>{% for value in record.meta.mid %}{{ value|floatformat:"3u" }}{% if not forloop.last %} / {% endif %}{% endfor %}</td></tr>{% endfor %}
 </tbody></table>
 {% if token %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><input type="hidden" name="token" value="{{ token }}"><p>Confirm the update of matching connector records only after reviewing the applicable approved export.</p><input type="submit" value="Confirm import"></form>{% endif %}
 {% endif %}

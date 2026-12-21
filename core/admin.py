@@ -161,7 +161,7 @@ class ConnectorAdmin(admin.ModelAdmin):
                      name="core_connector_import_xml")] + super().get_urls()
 
     form = ConnectorForm
-    list_display = ("connector_id", "mating_part_number", "coordinate_system", "deletion_flagged_at")
+    list_display = ("connector_id", "mating_part_number", "coordinate_system", "hirf_status", "deletion_flagged_at")
     list_filter = ("coordinate_system", "deletion_flagged_at", "hirf_status")
     search_fields = ("connector_id", "mating_part_number", "drawing_refs__dwg")
     readonly_fields = ("deletion_flagged_at", "deletion_reason", "hirf_status", "hirf_evidence")
@@ -176,10 +176,10 @@ class ConnectorAdmin(admin.ModelAdmin):
     def review_keep_hirf(self, request, queryset):
         from django.db import transaction
         with transaction.atomic():
-            reviewed = queryset.filter(hirf_status="review")
+            reviewed = queryset.filter(hirf_status="review").exclude(hirf_evidence__has_key="review_reason")
             ConnectorRequirement.objects.filter(connector__in=reviewed, requirement_type="HIRF", automatic=True).update(automatic=False)
             count = reviewed.update(hirf_status="not_confirmed")
-        self.message_user(request, f"Retained requirements and resolved {count} review flag(s).")
+        self.message_user(request, f"Retained requirements and resolved {count} review flag(s). Document classification conflicts remain flagged.")
 
     @admin.action(description="Dismiss selected connector deletion flags")
     def dismiss_deletion_flags(self, request, queryset):

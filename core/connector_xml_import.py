@@ -11,9 +11,6 @@ ALIASES = {
     "id": ("connector id", "connector number", "connector", "point id", "equip"),
     "x": ("x", "x coord", "x coordinate"), "y": ("y", "y coord", "y coordinate"), "z": ("z", "z coord", "z coordinate"),
     "xmin": ("x min",), "xmax": ("x max",), "ymin": ("y min",), "ymax": ("y max",), "zmin": ("z min",), "zmax": ("z max",),
-    "mate": ("m/w", "mw", "mates with", "mating part number"),
-    "drawing": ("drawing", "drawing number", "dwg"),
-    "sheet": ("sheet", "sht"), "revision": ("revision", "rev"),
 }
 POINT, BOUNDS = ("x", "y", "z"), ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
 
@@ -61,43 +58,59 @@ def read_connector_rows(raw):
     return mapping, rows
 
 
+def connector_id(point_id):
+    """Strip only the confirmed component suffixes, never identifier letters."""
+    return re.sub(r"_(?:T|V)$", "", point_id.strip().upper())
+
+
 def analyze(raw, mode):
     if mode not in COORDINATE_MODES:
         raise ValueError("Choose Boom or Airplane.")
     mapping, rows = read_connector_rows(raw)
-    records, errors = {}, []
+    groups, errors, excluded = {}, [], {}
+    points = all(field in mapping for field in POINT)
+    version = COORDINATE_MODES[mode]
     for i, row in enumerate(rows, 1):
         def get(field):
             n = mapping.get(field)
             return row[n].strip() if n is not None and n < len(row) else ""
         try:
-            identifier = get("id").upper()
+            identifier = connector_id(get("id"))
             if not identifier or len(identifier) > 64:
                 raise ValueError("Missing or oversized connector ID.")
-            points = all(field in mapping for field in POINT)
+            if identifier.endswith(("J", "JK")):
+                excluded[identifier] = excluded.get(identifier, 0) + 1
+                continue
             values = [float(get(field)) for field in (POINT if points else BOUNDS)]
             if not all(map(math.isfinite, values)):
                 raise ValueError("Invalid coordinates.")
-            if not points and any(values[j] > values[j+1] for j in (0, 2, 4)):
+            low, high = (values, values) if points else (values[::2], values[1::2])
+            if any(a > b for a, b in zip(low, high)):
                 raise ValueError("Invalid coordinate bounds.")
-            mid = tuple(values) if points else tuple(values[j]/2 + values[j+1]/2 for j in (0, 2, 4))
-            version = COORDINATE_MODES[mode]
-            coordinates = coordinates_for_version(mid, version)
-            mate = get("mate").upper()
-            drawing = (get("drawing").upper(), get("sheet"), get("revision"))
-            if len(mate) > 64 or any(len(v) > limit for v, limit in zip(drawing, (50,20,20))):
-                raise ValueError("Oversized mating part or drawing field.")
-            rec = records.setdefault(identifier, {"id": identifier, "coordinates": coordinates, "mode": mode,
-                "meta": {"mid": list(mid), "conversion": version, "source_verified": True}, "mate": mate, "drawings": set()})
-            if rec["meta"]["mid"] != list(mid) or (rec["mate"] and mate and rec["mate"] != mate):
-                raise ValueError("Duplicate connector ID has conflicting coordinates or mating part.")
-            if mate:
-                rec["mate"] = mate
-            if drawing[0]:
-                rec["drawings"].add(drawing)
+            group = groups.get(identifier)
+            if group is None:
+                groups[identifier] = {"low": list(low), "high": list(high), "rows": 1}
+            else:
+                group["low"] = [min(a, b) for a, b in zip(group["low"], low)]
+                group["high"] = [max(a, b) for a, b in zip(group["high"], high)]
+                group["rows"] += 1
         except (ValueError, OverflowError) as exc:
             errors.append(f"Data row {i}: {exc}")
-    return {"records": list(records.values()), "errors": errors, "mode": mode}
+    records = []
+    for identifier, group in groups.items():
+        try:
+            # Half-sums avoid overflow and give the midpoint of the complete
+            # component envelope, not a point-weighted average.
+            mid = [a/2 + b/2 for a, b in zip(group["low"], group["high"])]
+            coordinates = coordinates_for_version(mid, version)
+            records.append({"id": identifier, "coordinates": coordinates, "mode": mode,
+                "meta": {"mid": mid, "conversion": version, "source_verified": True},
+                "component_rows": group["rows"]})
+        except (ValueError, OverflowError) as exc:
+            errors.append(f"Connector {identifier}: {exc}")
+    return {"records": sorted(records, key=lambda r: r["id"]), "errors": errors, "mode": mode,
+            "source_rows": len(rows), "excluded_ids": sorted(excluded),
+            "excluded_rows": sum(excluded.values())}
 
 
 @transaction.atomic
@@ -114,12 +127,7 @@ def import_records(report):
         c.coordinate_system = record["mode"]
         c.sta, c.bl, c.wl = record["coordinates"]
         c.xml_source_data = record["meta"]
-        if record["mate"]:  # Missing or blank source values never erase manual M/W.
-            c.mating_part_number = record["mate"]
         c.save()
-        for dwg, sht, rev in record["drawings"]:
-            if not c.drawing_refs.filter(dwg__iexact=dwg, sht=sht, rev=rev).exists():
-                c.drawing_refs.create(dwg=dwg, sht=sht, rev=rev)
         sync_hirf(c, reference, index)
         counts["created" if created else "updated"] += 1
     return counts

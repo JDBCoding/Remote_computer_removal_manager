@@ -39,7 +39,7 @@ def connector_xml_view(model_admin, request):
                     messages.error(request, "Import failed; no changes were committed.")
                 else:
                     cache.delete(key)
-                    messages.success(request, f"Imported {counts['created']} new and updated {counts['updated']} existing connectors.")
+                    messages.success(request, f"Imported {counts['created']} new and updated {counts['updated']} existing connectors; excluded {len(report['excluded_ids'])} jack IDs ({report['excluded_rows']} rows).")
                     return redirect("admin:core_connector_changelist")
         elif action == "upload":
             cache.delete(key)
@@ -56,7 +56,7 @@ def connector_xml_view(model_admin, request):
                     except ValueError as exc:
                         form.add_error("xml", str(exc))
                     else:
-                        context.update(report=report, sample=report["records"][:25], errors=report["errors"][:100])
+                        context.update(report=report, sample=report["records"], errors=report["errors"][:100])
                         if report["records"] and not report["errors"]:
                             token = secrets.token_urlsafe(24)
                             cache.set(key, {"token": token, "raw": raw, "mode": mode}, 15*60)

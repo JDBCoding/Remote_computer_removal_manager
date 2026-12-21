@@ -1,13 +1,16 @@
 {% extends "admin/base_site.html" %}
 {% block content %}
-<p>Import from a searchable SpreadsheetML export containing Connector ID with X/Y/Z coordinates or X/Y/Z min/max bounds. Column order may vary. Optional drawing number, sheet, revision and M/W are supported. Existing coordinates are updated; existing requirements and missing optional manual information are retained. Review all records and select the correct coordinate system before confirming.</p>
+<p>Import a SpreadsheetML connector point export (Point Id, X-coord, Y-coord, Z-coord). Column order may vary. Component suffixes _T and _V are removed, and all component points are grouped by connector ID to calculate one bounding midpoint. IDs ending in J or JK are excluded. Solid Id is ignored. Boom locations are converted for MESCI; original airplane midpoints are retained for IVT. Existing coordinates are overwritten, HIRF is rechecked, and manual M/W, drawings, notes and other requirements are preserved. Confirm the correct coordinate system before importing.</p>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="action" value="upload"><input type="submit" value="Upload and preview"></form>
 {% if report %}
 <h2>Preview: {{ report.records|length }} connectors, {{ report.errors|length }} errors</h2>
-<p>Coordinate system: {{ report.mode }}. Existing matching IDs will be updated.</p>
+<p>Coordinate system: {{ report.mode }}. {{ report.source_rows }} source rows. Existing matching connector IDs will be updated. No existing records will be deleted.</p>
+<p>Excluded jack IDs: {{ report.excluded_ids|length }} ({{ report.excluded_rows }} source rows).</p>
+{% if report.excluded_ids %}<details><summary>Review excluded IDs</summary><p>{{ report.excluded_ids|join:", " }}</p></details>{% endif %}
+<p>All other identifier letters are retained. Review the remaining IDs before confirming.</p>
 {% for error in errors %}<p class="errornote">{{ error }}</p>{% endfor %}
-<table><thead><tr><th>Connector</th><th>Coordinates</th><th>M/W</th><th>Drawing references</th></tr></thead><tbody>
-{% for record in sample %}<tr><td>{{ record.id }}</td><td>{{ record.coordinates|join:" / " }}</td><td>{{ record.mate }}</td><td>{{ record.drawings|length }}</td></tr>{% endfor %}
+<table><thead><tr><th>Connector</th><th>Component rows</th><th>Saved STA / BL / WL</th><th>Airplane XYZ (IVT)</th></tr></thead><tbody>
+{% for record in sample %}<tr><td>{{ record.id }}</td><td>{{ record.component_rows }}</td><td>{{ record.coordinates|join:" / " }}</td><td>{{ record.meta.mid|join:" / " }}</td></tr>{% endfor %}
 </tbody></table>
 {% if token %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm"><input type="hidden" name="token" value="{{ token }}"><p>Confirm the update of matching connector records only after reviewing the applicable approved export.</p><input type="submit" value="Confirm import"></form>{% endif %}
 {% endif %}

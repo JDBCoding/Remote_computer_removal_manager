@@ -153,42 +153,105 @@ class ConnectorTests(TestCase):
         from xml.etree.ElementTree import Element, SubElement, tostring
         from .parts_xml_import import NS
         from .connector_xml_import import analyze as analyze_connector, import_records as import_connector
-        def fixture(x="1", conflicting=False):
+        from .ivt import locator_for_connector
+
+        def fixture(offset=0, invalid=False):
             book = Element(NS + "Workbook")
             table = SubElement(SubElement(book, NS + "Worksheet"), NS + "Table")
             for values in [
-                ["Connector ID", "X", "Y", "Z", "M/W", "Drawing"],
-                ["TEST-C01", x, "2", "3", "TEST-P01", "TEST-DWG"],
-                ["test-c01", "99" if conflicting else x, "2", "3", "TEST-P01", "TEST-DWG"],
+                ["Solid Id", "Z-coord", "Point Id", "Y-coord", "X-coord"],
+                ["IGNORED>Body", "3", " TEST-C01 ", "2", str(1+offset)],
+                ["IGNORED>Ring", "5", "test-c01", "8", str(7+offset)],
+                ["IGNORED>PartBody", "4", "TEST-C01_T", "3", str(2+offset)],
+                ["IGNORED>Boot", "4", "TEST-C01_v ", "3", str(2+offset)],
+                ["IGNORED>Boot", "4", "TEST-C01_V", "3", str(2+offset)],
+                ["IGNORED>Jack", "1", "TEST-C01J", "1", "broken"],
+                ["IGNORED>Jack", "1", "TEST-C01JK_T", "1", "1"],
+                ["IGNORED>Jack", "1", "TEST-C01JK_V", "1", "1"],
+                ["IGNORED>Plug", "1", "TEST-C01P", "1", "broken" if invalid else "1"],
+                ["", "", "", "", ""],
             ]:
                 row = SubElement(table, NS + "Row")
                 for value in values:
                     SubElement(SubElement(row, NS + "Cell"), NS + "Data").text = value
             return tostring(book)
+
         raw = fixture()
         user = get_user_model().objects.create_superuser(username="import-admin", password="test")
-        self.client.force_login(user)
         url = reverse("admin:core_connector_import_xml")
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(user)
         preview = self.client.post(url, {"action": "upload", "mode": "airplane",
             "xml": SimpleUploadedFile("test.xml", raw)})
         self.assertTrue(preview.context["token"])
+        report = preview.context["report"]
+        self.assertEqual(report["source_rows"], 9)
+        self.assertEqual(report["excluded_ids"], ["TEST-C01J", "TEST-C01JK"])
+        self.assertEqual(report["excluded_rows"], 3)
+        self.assertContains(preview, "Excluded jack IDs: 2 (3 source rows)")
         self.assertEqual(Connector.objects.count(), 0)
         self.assertEqual(self.client.post(url, {"action": "confirm", "token": preview.context["token"]}).status_code, 302)
-        c = Connector.objects.get()
+        c = Connector.objects.get(connector_id="TEST-C01")
+        self.assertEqual(c.xml_source_data["mid"], [4., 5., 4.])
+        self.assertEqual((c.sta, c.bl, c.wl), ("4.000", "5.000", "4.000"))
+        self.assertEqual(c.mating_part_number, "")
+        self.assertEqual(c.drawing_refs.count(), 0)
+        self.assertEqual(Connector.objects.count(), 2)
+        self.assertFalse(Connector.objects.filter(connector_id__in=report["excluded_ids"]).exists())
         c.requirements.create(requirement_type="TORQUE", note="Keep")
+        c.requirements.create(requirement_type="BOND", note="Keep")
+        c.drawing_refs.create(dwg="MANUAL-DWG")
         c.notes = "Keep"
+        c.mating_part_number = "MANUAL-PART"
+        c.sta = "999"
         c.save()
-        report = analyze_connector(fixture("5"), "boom")
+        # Jack and absent records already in the database must not be touched.
+        jack = self.create(connector_id="TEST-C01J")
+        absent = self.create(connector_id="TEST-ABSENT")
+        replace_reference(coordinate_system="boom", drawing="TEST-HIRF", sheet="1",
+                          revision="A", filename="test.pdf", raw=b"synthetic", pages=["TEST-C01"])
+        report = analyze_connector(fixture(offset=10), "boom")
         self.assertFalse(report["errors"])
-        import_connector(report)
+        self.assertEqual(import_connector(report), {"created": 0, "updated": 2})
+        self.assertEqual(import_connector(report), {"created": 0, "updated": 2})
         c.refresh_from_db()
         self.assertEqual(c.coordinate_system, "boom")
-        self.assertEqual((c.sta, c.bl, c.wl), boom_coordinates((5., 2., 3.)))
-        self.assertEqual(c.drawing_refs.count(), 1)
+        self.assertEqual((c.sta, c.bl, c.wl), boom_coordinates((14., 5., 4.)))
+        self.assertEqual(parse_qs(urlsplit(locator_for_connector(c)).query)["coords"], ["14.000000,5.000000,4.000000"])
+        self.assertEqual(c.mating_part_number, "MANUAL-PART")
+        self.assertEqual(c.drawing_refs.get().dwg, "MANUAL-DWG")
         self.assertEqual(c.notes, "Keep")
-        self.assertEqual(c.requirements.count(), 1)
-        self.assertEqual(Connector.objects.count(), 1)
-        conflict = analyze_connector(fixture(conflicting=True), "airplane")
-        self.assertTrue(conflict["errors"])
+        self.assertEqual(c.requirements.count(), 3)
+        self.assertEqual(c.requirements.filter(requirement_type="HIRF", automatic=True).count(), 1)
+        self.assertEqual(Connector.objects.count(), 4)
+        for unchanged in (jack, absent):
+            unchanged.refresh_from_db()
+            self.assertEqual(unchanged.coordinate_system, "airplane")
+            self.assertEqual((unchanged.sta, unchanged.bl, unchanged.wl), ("1", "2", "3"))
+        invalid = analyze_connector(fixture(invalid=True), "airplane")
+        self.assertTrue(invalid["errors"])
         with self.assertRaises(ValueError):
-            import_connector(conflict)
+            import_connector(invalid)
+        self.assertEqual(Connector.objects.count(), 4)
+
+    def test_connector_xml_bounds_and_only_jacks(self):
+        from xml.etree.ElementTree import Element, SubElement, tostring
+        from .parts_xml_import import NS
+        from .connector_xml_import import analyze as analyze_connector, import_records as import_connector
+        def raw(ids):
+            book = Element(NS + "Workbook")
+            table = SubElement(SubElement(book, NS + "Worksheet"), NS + "Table")
+            for values in [["Point Id", "X min", "X max", "Y min", "Y max", "Z min", "Z max"]] + [
+                [identifier, "0", str(2+i*4), "2", "8", "4", "10"] for i, identifier in enumerate(ids)
+            ]:
+                row = SubElement(table, NS + "Row")
+                for value in values:
+                    SubElement(SubElement(row, NS + "Cell"), NS + "Data").text = value
+            return tostring(book)
+        report = analyze_connector(raw(["C01", "C01_T"]), "airplane")
+        self.assertEqual(report["records"][0]["meta"]["mid"], [3., 5., 7.])
+        report = analyze_connector(raw(["C01J", "C01JK_V"]), "boom")
+        self.assertEqual(len(report["excluded_ids"]), 2)
+        self.assertFalse(report["records"])
+        with self.assertRaises(ValueError):
+            import_connector(report)

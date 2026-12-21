@@ -18,7 +18,7 @@ def extract_text(raw):
         reader = PdfReader(BytesIO(raw))
         if reader.is_encrypted or not 0 < len(reader.pages) <= MAX_PAGES:
             raise ValueError("Encrypted PDFs and PDFs exceeding 500 pages are not supported.")
-        pages = [(page.extract_text() or "").upper() for page in reader.pages]
+        pages = [(page.extract_text() or "") for page in reader.pages]
         if not any(text.strip() for text in pages):
             raise ValueError("No searchable text found. Use an approved searchable PDF.")
         if sum(map(len, pages)) > 8_000_000:
@@ -47,6 +47,38 @@ def matching_pages(identifier, pages, index):
     return [number for number, page in enumerate(pages, 1) if pattern.search(page.upper())]
 
 
+
+# A contents entry starts with a numbered heading and ends in a dotted
+# leader and page number. Do not treat body-text mentions as headings.
+CONTENTS_START = re.compile(r"(?m)^[ \t]*(\d+(?:\.\d+){2,})[ \t]+")
+CONTENTS_END = re.compile(r"(?:\.[ \t]*){3,}|…+")
+
+
+def contents_entries(identifier, pages, candidates):
+    identifier = identifier.strip().upper()
+    entries = {}
+    for number in candidates:
+        page = pages[number - 1]
+        starts = list(CONTENTS_START.finditer(page))
+        for i, start in enumerate(starts):
+            end = starts[i + 1].start() if i + 1 < len(starts) else len(page)
+            body = page[start.end():end]
+            leader = CONTENTS_END.search(body)
+            if not leader:
+                continue
+            label = " ".join(body[:leader.start()].split())
+            # Match the heading's primary identifier, not a mating part
+            # or an identifier mentioned in its descriptive text.
+            token = TOKEN.match(label.upper())
+            if not token or token.group() != identifier:
+                continue
+            section = start.group(1)
+            entry = entries.setdefault(section, {"section": section, "label": label, "pages": []})
+            if number not in entry["pages"]:
+                entry["pages"].append(number)
+    return sorted(entries.values(), key=lambda entry: tuple(map(int, entry["section"].split("."))))
+
+
 def sync_hirf(connector, reference=None, index=None):
     if reference is None:
         reference = HIRFReference.objects.defer("pdf_data").filter(pk=connector.coordinate_system).first()
@@ -57,12 +89,13 @@ def sync_hirf(connector, reference=None, index=None):
         if index is None:
             index = index_pages(reference.pages)
         matches = matching_pages(connector.connector_id, reference.pages, index)
+        entries = contents_entries(connector.connector_id, reference.pages, matches)
         evidence = {"drawing": reference.drawing, "sheet": reference.sheet, "revision": reference.revision,
-                    "digest": reference.digest, "pages": matches}
-        if matches:
+                    "digest": reference.digest, "pages": sorted({p for entry in entries for p in entry["pages"]}),
+                    "entries": entries}
+        if entries:
             status = "found"
-            note = (f"Reference match: {reference.drawing} SHT {reference.sheet} REV {reference.revision}; "
-                    f"PDF page(s) {', '.join(map(str, matches))}. Verify applicability against approved drawing.")
+            note = "\n".join(f'{entry["section"]} {entry["label"]}' for entry in entries)
             if not current:
                 ConnectorRequirement.objects.create(connector=connector, requirement_type="HIRF", note=note, automatic=True)
             else:

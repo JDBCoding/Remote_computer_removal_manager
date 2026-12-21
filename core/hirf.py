@@ -51,7 +51,7 @@ def matching_pages(identifier, pages, index):
 # A contents entry starts with a numbered heading and ends in a dotted
 # leader and page number. Do not treat body-text mentions as headings.
 CONTENTS_START = re.compile(r"(?m)^[ \t]*(\d+(?:\.\d+){2,})[ \t]+")
-CONTENTS_END = re.compile(r"(?:\.[ \t]*){3,}|…+")
+CONTENTS_END = re.compile(r"(?:(?:\.[ \t]*){3,}|…+)\s*\d+\b")
 
 
 def contents_entries(identifier, pages, candidates):
@@ -96,7 +96,7 @@ def sync_hirf(connector, reference=None, index=None):
         if entries:
             status = "found"
             note = "\n".join(f'{entry["section"]} {entry["label"]}' for entry in entries)
-            if not current:
+            if not any(req.automatic for req in current):
                 ConnectorRequirement.objects.create(connector=connector, requirement_type="HIRF", note=note, automatic=True)
             else:
                 connector.requirements.filter(requirement_type="HIRF", automatic=True).update(note=note)

@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
-from .hirf import extract_text, replace_reference, MAX_BYTES
+from .hirf import extract_text, replace_reference, refresh_saved_references, MAX_BYTES
 from .models import COORDINATE_SYSTEMS
 
 
@@ -26,6 +26,15 @@ class HIRFUploadForm(forms.Form):
 def upload_reference(model_admin, request):
     if not request.user.is_active or not request.user.is_superuser:
         raise PermissionDenied
+    if request.method == "POST" and request.POST.get("action") == "refresh_saved":
+        try:
+            counts = refresh_saved_references()
+        except ValueError as exc:
+            messages.error(request, str(exc))
+        else:
+            messages.success(request, "HIRF references refreshed; rechecked " + str(sum(counts.values())) +
+                " connectors. " + str(counts.get("review", 0)) + " require administrator review.")
+        return redirect(reverse("admin:core_hirfreference_changelist"))
     form = HIRFUploadForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
@@ -43,3 +52,4 @@ def upload_reference(model_admin, request):
             return redirect(reverse("admin:core_hirfreference_changelist"))
     return TemplateResponse(request, "admin/core/hirfreference/upload.html",
         {**model_admin.admin_site.each_context(request), "opts": model_admin.model._meta, "title": "Replace HIRF reference", "form": form})
+

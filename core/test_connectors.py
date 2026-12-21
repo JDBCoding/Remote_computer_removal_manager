@@ -121,8 +121,11 @@ class ConnectorTests(TestCase):
         self.assertEqual(matching_pages("TEST-C01", ["TEST-C011"], index_pages(["TEST-C011"])), [])
         replace_reference(**params, pages=["1.2.3 TEST-C01 (Example label) ........ 10"])
         c.refresh_from_db(); other.refresh_from_db()
-        self.assertEqual(c.hirf_status, "found")
+        self.assertEqual(c.hirf_status, "incomplete")
         self.assertEqual(other.hirf_status, "incomplete")
+        replace_reference(**{**params, "coordinate_system": "boom"}, pages=["1.2.3 TEST-OTHER (Example) ....... 10"])
+        c.refresh_from_db()
+        self.assertEqual(c.hirf_status, "found")
         req = c.requirements.get()
         self.assertTrue(req.automatic)
         self.assertEqual(req.note, "1.2.3 TEST-C01 (Example label)")
@@ -133,6 +136,24 @@ class ConnectorTests(TestCase):
         self.assertEqual(c.hirf_status, "review")
         self.assertEqual(c.requirements.get().pk, req.pk)
         sync_hirf(c)
+        self.assertEqual(c.hirf_status, "review")
+
+    def test_cross_reference_flags_preserve_category(self):
+        c = self.create(connector_id="TEST-C01", coordinate_system="boom")
+        params = dict(drawing="TEST-DWG", sheet="1", revision="A",
+                      filename="test.pdf", raw=b"synthetic")
+        replace_reference(**params, coordinate_system="airplane",
+                          pages=["1.2.3 TEST-C01 (Example) ....... 10"])
+        c.refresh_from_db()
+        self.assertEqual(c.coordinate_system, "boom")
+        self.assertEqual(c.hirf_status, "review")
+        self.assertEqual(c.hirf_evidence["review_reason"], "classification_mismatch")
+        self.assertEqual(c.hirf_evidence["references"]["airplane"]["entries"][0]["section"], "1.2.3")
+        replace_reference(**params, coordinate_system="boom",
+                          pages=["1.2.4 TEST-C01 (Other example) ....... 11"])
+        c.refresh_from_db()
+        self.assertEqual(c.coordinate_system, "boom")
+        self.assertEqual(c.hirf_evidence["review_reason"], "both_documents")
         self.assertEqual(c.hirf_status, "review")
 
     def test_contents_labels_exact_and_deduplicated(self):

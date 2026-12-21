@@ -59,8 +59,8 @@ def read_connector_rows(raw):
 
 
 def connector_id(point_id):
-    """Strip only the confirmed component suffixes, never identifier letters."""
-    return re.sub(r"_(?:T|V)$", "", point_id.strip().upper())
+    """Strip export instance numbers and component suffixes, preserving identifier letters."""
+    return re.sub(r"(?:\.[0-9]+|_(?:T|V))+$", "", point_id.strip().upper())
 
 
 def analyze(raw, mode):

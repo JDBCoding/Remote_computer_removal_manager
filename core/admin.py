@@ -1,5 +1,6 @@
 from django.contrib import admin, messages
-from django.urls import path
+from django.urls import path, reverse
+from django.utils.html import format_html
 from .admin_xml import xml_import_view
 from .location_names import refresh_location_names
 from .feedback import feedback_configuration, send_feedback_email, DeliveryUncertain
@@ -40,6 +41,15 @@ class PartAdmin(admin.ModelAdmin):
     list_display = ("part_number", "description", "deletion_flagged_at", "deletion_notified_at")
     list_filter = ("deletion_flagged_at",)
     readonly_fields = ("deletion_reason", "deletion_flagged_at", "deletion_notified_at")
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        # Django's default admin save cannot safely change a primary key.
+        return (*fields, "part_number", "correct_part_number") if obj else fields
+
+    @admin.display(description="Correct part number")
+    def correct_part_number(self, obj):
+        return format_html('<a href="{}">Edit part number safely</a>', reverse("edit_part", args=[obj.pk]))
+
     actions = ["dismiss_deletion_flags"]
 
     @admin.action(description="Dismiss selected deletion flags")

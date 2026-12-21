@@ -1,5 +1,5 @@
 import logging
-from django.db import transaction
+from django.db import IntegrityError, connection, transaction
 
 logger = logging.getLogger(__name__)
 from django.shortcuts import render, redirect, get_object_or_404
@@ -15,10 +15,12 @@ from .models import (
     InstallationRequirement,
     PlanningRequest,
     PlanningRequestItem,
+    RemovalPackageMember,
 )
 from .location_names import refresh_location_names, names_in_reference_frame, display_name
 from .forms import (
     PartForm,
+    PartEditForm,
     PartInstallationForm,
     PartInstallationFormSet,
     PartInstallationCreateFormSet,
@@ -196,11 +198,27 @@ def add_part(request):
     )
 
 
+def _rename_part_number(old_number, new_number):
+    """Rename the SQLite primary key and all live references inside the edit transaction."""
+    if old_number == new_number:
+        return
+    # Django's SQLite foreign keys are deferred until commit. Move the existing
+    # row (rather than inserting a copy), then retarget every live FK in place.
+    if Part.objects.filter(pk=old_number).update(part_number=new_number) != 1:
+        raise IntegrityError("The original part no longer exists.")
+    for model in (PartInstallation, InstallationRequirement, PlanningRequestItem,
+                  PlanningRequest.parts.through, RemovalPackageMember):
+        model.objects.filter(part_id=old_number).update(part_id=new_number)
+    # Fail inside the edit savepoint if a reference was not moved. Historical
+    # package revision snapshots deliberately retain their original identifiers.
+    connection.check_constraints()
+
+
 @transaction.atomic
 def edit_part(request, pk):
     part = get_object_or_404(Part, pk=pk)
     data = request.POST if request.method == "POST" else None
-    part_form = PartForm(data, instance=part)
+    part_form = PartEditForm(data, instance=part)
     formsset = InstallationRequirementFormSet(data, instance=part, prefix="form")
     installation_formset = PartInstallationFormSet(data, instance=part, prefix="install")
     drawing_formsets = [
@@ -222,19 +240,24 @@ def edit_part(request, pk):
             )
             valid.append(False)
         if all(valid):
-            edited_part = part_form.save(commit=False)
-            edited_part.description = edited_part.description.upper()
-            edited_part.save(update_fields=["description", "notes"])
-            formsset.save()
-            installation_formset.save()
-            for drawings in active:
-                drawings.save()
-            refresh_location_names(part)
-            if request.POST.get("add_location") == "1":
-                return redirect("add_install_location", pk=part.pk)
-            from django.urls import reverse
-            from urllib.parse import urlencode
-            return redirect(reverse("home") + "?" + urlencode({"part_number": part.pk}))
+            new_number = part_form.cleaned_data["part_number"]
+            try:
+                with transaction.atomic():
+                    edited_part = part_form.save(commit=False)
+                    edited_part.description = edited_part.description.upper()
+                    edited_part.save(update_fields=["description", "notes"])
+                    formsset.save()
+                    installation_formset.save()
+                    for drawings in active:
+                        drawings.save()
+                    refresh_location_names(part)
+                    _rename_part_number(pk, new_number)
+            except IntegrityError:
+                part_form.add_error("part_number", "The part could not be saved safely. No changes were saved. Reload and try again.")
+            else:
+                if request.POST.get("add_location") == "1":
+                    return redirect("add_install_location", pk=new_number)
+                return redirect(reverse("home") + "?" + urlencode({"part_number": new_number}))
     return render(request, "core/part_form.html", {
         "part_form": part_form,
         "formset": formsset,

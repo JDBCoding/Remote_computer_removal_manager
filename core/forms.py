@@ -37,6 +37,31 @@ class PartForm(forms.ModelForm):
            ),
        }
         
+class PartEditForm(PartForm):
+   # A requested number is not a model field in this edit form. ModelForm must
+   # never mutate the existing primary key during validation or save().
+   part_number = forms.CharField(max_length=Part._meta.get_field("part_number").max_length,
+                                 widget=forms.TextInput(attrs={"class": "form-control"}))
+
+   class Meta(PartForm.Meta):
+       fields = ["description", "notes"]
+
+   def __init__(self, *args, **kwargs):
+       super().__init__(*args, **kwargs)
+       self.fields["part_number"].disabled = False
+       self.initial.setdefault("part_number", self.instance.pk)
+
+   def clean_part_number(self):
+       number = super().clean_part_number()
+       if len(number) > self.fields["part_number"].max_length:
+           raise forms.ValidationError("The corrected part number is too long.")
+       if number != self.instance.pk and "/" in number:
+           raise forms.ValidationError("A part number cannot contain a slash.")
+       if Part.objects.filter(part_number__iexact=number).exclude(pk=self.instance.pk).exists():
+           raise forms.ValidationError("This part number already exists. No records were merged.")
+       return number
+
+
 class PartInstallationForm(forms.ModelForm):
    class Meta:
        model = PartInstallation

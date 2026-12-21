@@ -20,7 +20,7 @@
       {% if revision.description %}<p class="rm-package-notes">{{ revision.description|linebreaksbr }}</p>{% endif %}
       {% if revision.keywords %}<p class="rm-package-keywords">{{ revision.keywords }}</p>{% endif %}
       <div class="rm-package-history-parts">
-        {% for number in revision.part_numbers %}<span>{{ number }}</span>{% empty %}<span>No parts saved</span>{% endfor %}
+        {% for number in revision.part_numbers %}<span>{{ number }}</span>{% endfor %}{% for number in revision.connector_ids %}<span>CONNECTOR {{ number }}</span>{% endfor %}{% if not revision.part_numbers and not revision.connector_ids %}<span>No references saved</span>{% endif %}
       </div>
     </article>
     {% empty %}<p>No revisions recorded.</p>{% endfor %}

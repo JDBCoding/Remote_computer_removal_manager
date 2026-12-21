@@ -11,7 +11,7 @@ def superuser_only(request):
 
 
 admin.site.has_permission = superuser_only
-from .models import Part, PartInstallation, DrawingReference, InstallationRequirement, SoftwareFeedback
+from .models import Part, PartInstallation, DrawingReference, InstallationRequirement, SoftwareFeedback, Connector, ConnectorDrawing, ConnectorRequirement, HIRFReference
 
 
 class RequirementInline(admin.TabularInline):
@@ -134,3 +134,77 @@ class SoftwareFeedbackAdmin(admin.ModelAdmin):
             status = "sent"
         SoftwareFeedback.objects.filter(pk=feedback.pk).update(email_status=status)
         self.message_user(request, f"Feedback #{feedback.pk}: {status}.", messages.SUCCESS if status == "sent" else messages.WARNING)
+
+from .connector_forms import ConnectorForm, ConnectorDrawingForm
+from .hirf import sync_hirf
+from .admin_hirf import upload_reference
+from .admin_connector_xml import connector_xml_view
+
+
+class ConnectorDrawingInline(admin.TabularInline):
+    model = ConnectorDrawing
+    form = ConnectorDrawingForm
+    extra = 0
+
+
+class ConnectorRequirementInline(admin.TabularInline):
+    model = ConnectorRequirement
+    extra = 0
+
+
+@admin.register(Connector)
+class ConnectorAdmin(admin.ModelAdmin):
+    change_list_template = "admin/core/connector/change_list.html"
+
+    def get_urls(self):
+        return [path("import-xml/", self.admin_site.admin_view(lambda request: connector_xml_view(self, request)),
+                     name="core_connector_import_xml")] + super().get_urls()
+
+    form = ConnectorForm
+    list_display = ("connector_id", "mating_part_number", "coordinate_system", "deletion_flagged_at")
+    list_filter = ("coordinate_system", "deletion_flagged_at", "hirf_status")
+    search_fields = ("connector_id", "mating_part_number", "drawing_refs__dwg")
+    readonly_fields = ("deletion_flagged_at", "deletion_reason", "hirf_status", "hirf_evidence")
+    inlines = [ConnectorDrawingInline, ConnectorRequirementInline]
+    actions = ["dismiss_deletion_flags", "review_keep_hirf"]
+
+    def save_related(self, request, form, formsets, change):
+        super().save_related(request, form, formsets, change)
+        sync_hirf(form.instance)
+
+    @admin.action(description="Resolve HIRF review and retain requirement as manually reviewed")
+    def review_keep_hirf(self, request, queryset):
+        from django.db import transaction
+        with transaction.atomic():
+            reviewed = queryset.filter(hirf_status="review")
+            ConnectorRequirement.objects.filter(connector__in=reviewed, requirement_type="HIRF", automatic=True).update(automatic=False)
+            count = reviewed.update(hirf_status="not_confirmed")
+        self.message_user(request, f"Retained requirements and resolved {count} review flag(s).")
+
+    @admin.action(description="Dismiss selected connector deletion flags")
+    def dismiss_deletion_flags(self, request, queryset):
+        count = queryset.filter(deletion_flagged_at__isnull=False).update(deletion_reason="", deletion_flagged_at=None)
+        self.message_user(request, f"Dismissed {count} connector deletion flag(s).")
+
+@admin.register(HIRFReference)
+class HIRFReferenceAdmin(admin.ModelAdmin):
+    change_list_template = "admin/core/hirfreference/change_list.html"
+    list_display = ("coordinate_system", "drawing", "sheet", "revision", "updated_at")
+    fields = ("coordinate_system", "drawing", "sheet", "revision", "filename", "digest", "updated_at")
+    readonly_fields = fields
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).defer("pdf_data", "pages")
+
+    def get_urls(self):
+        return [path("upload/", self.admin_site.admin_view(lambda request: upload_reference(self, request)),
+                     name="core_hirfreference_upload")] + super().get_urls()
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

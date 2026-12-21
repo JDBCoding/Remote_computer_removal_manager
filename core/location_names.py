@@ -70,11 +70,17 @@ def names_in_reference_frame(points, versions):
     return directional_names(points)
 
 
+def location_version(location):
+    from .parts_xml_import import AIRPLANE_VERSION, CONVERSION_VERSION
+    return {"airplane": AIRPLANE_VERSION, "boom": CONVERSION_VERSION}.get(
+        location.coordinate_system, location.xml_source_data.get("conversion"))
+
+
 def refresh_location_names(part):
     """Relabel after a complete save, without changing coordinates or notes."""
     locations = list(part.installations.order_by("pk"))
     computed = names_in_reference_frame([(loc.sta, loc.bl, loc.wl) for loc in locations],
-                                        [loc.xml_source_data.get("conversion") for loc in locations])
+                                        [location_version(loc) for loc in locations])
     changed = []
     for loc, name in zip(locations, computed):
         result = display_name(loc.name, name)

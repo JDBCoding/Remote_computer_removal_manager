@@ -63,9 +63,16 @@ class PartEditForm(PartForm):
 
 
 class PartInstallationForm(forms.ModelForm):
+   def __init__(self, *args, **kwargs):
+       super().__init__(*args, **kwargs)
+       from .ivt import location_frame
+       self.initial["coordinate_system"] = location_frame(self.instance)
+       if self.is_bound and self.add_prefix("coordinate_system") not in self.data:
+           self.fields["coordinate_system"].disabled = True
+
    class Meta:
        model = PartInstallation
-       fields = ["name", "sta", "bl", "wl", "notes"]
+       fields = ["name", "coordinate_system", "sta", "bl", "wl", "notes"]
        help_texts = {"name": "Optional. Directional names are calculated automatically when coordinates distinguish locations."}
        widgets = {
            "name": forms.TextInput(attrs={"class": "form-control"}),

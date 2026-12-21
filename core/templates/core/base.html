@@ -16,7 +16,7 @@
       <a class="rm-brand" href="{% url 'home' %}"><span class="rm-brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><path d="M5 34 24 5l19 29-19-8-19 8Z" stroke="currentColor" stroke-width="2.5"/><path d="M24 5v21M13 38h22M18 43h12" stroke="currentColor" stroke-width="2.5"/></svg></span><span>REMOVAL<span class="rm-brand-accent"> MANAGER</span><span class="rm-brand-caption">AIRCRAFT MANUFACTURING / SHOP REFERENCE</span></span></a>
       <div class="rm-nav-links">
         <div class="rm-nav-group rm-nav-primary" role="group" aria-label="Work tools">
-          <a href="{% url 'home' %}" {% if request.resolver_match.url_name == "home" %}aria-current="page"{% endif %}>Parts Control</a>
+          <a href="{% url 'home' %}" {% if request.resolver_match.url_name == "home" or request.resolver_match.url_name == "connector_home" or request.resolver_match.url_name == "connector_add" or request.resolver_match.url_name == "connector_edit" or request.resolver_match.url_name == "connector_flag" %}aria-current="page"{% endif %}>Parts Control</a>
           <a href="{% url 'package_list' %}" {% if request.resolver_match.url_name == "package_list" or request.resolver_match.url_name == "package_detail" or request.resolver_match.url_name == "package_create" or request.resolver_match.url_name == "package_edit" or request.resolver_match.url_name == "package_history" %}aria-current="page"{% endif %}>Removal Packages</a>
           <a href="{% url 'workspace' %}" {% if request.resolver_match.url_name == 'workspace' or request.resolver_match.url_name == 'package_workspace' or request.resolver_match.url_name == 'planning_request_create' %}aria-current="page"{% endif %}>Removal Workspace</a>
         </div>

@@ -2,7 +2,8 @@
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
-from .models import Part, RemovalPackage
+from .models import Part, RemovalPackage, Connector
+from .removal_refs import connector_token, connector_lookup, operation_key
 
 MAX_ENTRIES = 100
 
@@ -12,13 +13,25 @@ def workspace(request, package_id=None):
         "installations__drawing_refs", "requirements")
     package = get_object_or_404(RemovalPackage, pk=package_id) if package_id is not None else None
     if request.method == "GET":
+        connector_records = list(Connector.objects.all())
+        mating = {}
+        for c in connector_records:
+            if c.mating_part_number:
+                mating.setdefault(c.mating_part_number, []).append(connector_token(c))
         catalog = [{
-            "number": p.pk, "description": p.description,
+            "number": p.pk, "label": p.pk, "kind": "part", "description": p.description,
+            "mates": mating.get(p.pk, []),
             "locations": [{"id": str(loc.pk), "name": loc.name,
                            "sta": loc.sta, "bl": loc.bl, "wl": loc.wl}
                           for loc in p.installations.all()]
         } for p in parts]
+        catalog += [{"number": connector_token(c), "label": c.connector_id, "kind": "connector",
+                     "description": c.mesci_description, "mates": [],
+                     "locations": [{"id": str(c.pk), "name": "Connector location", "sta": c.sta, "bl": c.bl, "wl": c.wl}]}
+                    for c in connector_records]
         initial = list(package.parts.sorted_for_planning().values_list("pk", flat=True)) if package else []
+        if package:
+            initial += [connector_token(c) for c in package.connectors.all()]
         return render(request, "core/workspace_setup.html",
                       {"catalog": catalog, "initial": initial, "package": package})
     log = request.POST.get("job_number", "").strip()
@@ -34,8 +47,28 @@ def workspace(request, package_id=None):
     if len({op.casefold() for op in ops}) != len(ops):
         return HttpResponseBadRequest("Each removal must have a distinct operation number.")
     lookup = {p.pk: p for p in parts.filter(pk__in=numbers)}
+    connectors = connector_lookup(numbers)
     rows = []
-    for number, op, location_id in zip(numbers, ops, locations):
+    ordered = sorted(zip(numbers, ops, locations), key=lambda entry: operation_key(entry[1]))
+    for number, op, location_id in ordered:
+        connector = connectors.get(number)
+        if connector:
+            if location_id != str(connector.pk):
+                return HttpResponseBadRequest("Select the recorded connector location.")
+            fields = [{"label": "Part number", "value": connector.connector_id},
+                      {"label": "Part number / description", "value": connector.mesci_description}]
+            for label, attr in (("Butt Line (BL)", "bl"), ("Station (STA)", "sta"), ("Water Line (WL)", "wl")):
+                fields.append({"label": label, "value": getattr(connector, attr)})
+            for ref in connector.drawing_refs.all():
+                fields.extend([{"label": "Drawing authority", "value": ref.dwg},
+                               {"label": "Sheet (if applicable)", "value": ref.sht},
+                               {"label": "Drawing revision", "value": ref.rev}])
+            rows.append({"number": connector.connector_id, "token": number, "description": connector.description,
+                         "op": op, "location": "Connector location", "flagged": bool(connector.deletion_flagged_at),
+                         "xml_reference": bool(connector.xml_source_data), "fields": fields,
+                         "requirements": [{"type": r.get_requirement_type_display(), "note": r.note}
+                                          for r in connector.requirements.all()]})
+            continue
         part = lookup.get(number)
         if part is None:
             return HttpResponseBadRequest("A selected part is no longer available.")
@@ -52,7 +85,7 @@ def workspace(request, package_id=None):
                 fields.extend([{"label": "Drawing authority", "value": ref.dwg},
                                {"label": "Sheet (if applicable)", "value": ref.sht},
                                {"label": "Drawing revision", "value": ref.rev}])
-        rows.append({"number": number, "description": part.description, "op": op,
+        rows.append({"number": number, "token": number, "description": part.description, "op": op,
                      "location": location.name if location else "Not recorded",
                      "flagged": bool(part.deletion_flagged_at),
                      "xml_reference": bool(location and (location.xml_source_id or location.name.startswith("XML reference "))),
@@ -61,4 +94,4 @@ def workspace(request, package_id=None):
                                       for r in part.requirements.all()]})
     return render(request, "core/workspace_transfer.html",
                   {"rows": rows, "log": log,
-                   "qa_request": f"Please open operations {', '.join(ops)} on removal log {log}."})
+                   "qa_request": f"Please open operations {', '.join(row['op'] for row in rows)} on removal log {log}."})

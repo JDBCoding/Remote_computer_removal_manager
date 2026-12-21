@@ -20,14 +20,14 @@
     </section>
     <section class="rm-form-panel rm-package-panel">
       <div class="rm-package-heading-row">
-        <h2 class="rm-package-section-title">Choose Existing Parts</h2>
+        <h2 class="rm-package-section-title">Choose Existing Parts and Connectors</h2>
         <span class="rm-selected-count" id="package-selected-count" role="status">{{ selected_parts|length }} selected</span>
       </div>
-      <p>Select up to {{ max_parts }} existing parts. Membership does not imply an order of removal.</p>
-      {{ form.parts.errors }}
-      {% if all_parts %}
+      <p>Select up to {{ max_parts }} existing parts and connectors. Membership does not imply an order of removal.</p>
+      {{ form.parts.errors }}{{ form.connectors.errors }}
+      {% if all_parts or all_connectors %}
       <div class="rm-package-picker-controls">
-        <div><label class="form-label" for="package-part-filter">Filter by part number or description</label><input type="search" id="package-part-filter" class="form-control" placeholder="Filter parts"></div>
+        <div><label class="form-label" for="package-part-filter">Filter by part number, connector ID or description</label><input type="search" id="package-part-filter" class="form-control" placeholder="Filter references"></div>
         <label class="rm-package-selected-toggle"><input type="checkbox" id="package-show-selected"> Show selected only</label>
       </div>
       <fieldset id="package-part-options" class="rm-package-options">
@@ -38,14 +38,22 @@
           <span><strong>{{ part.part_number }}</strong><span class="rm-package-option-desc">{{ part.description }}</span>{% if part.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review</span>{% endif %}</span>
         </label>
         {% endfor %}
+        {% for connector in all_connectors %}
+        {% with token=connector.pk|stringformat:"s" %}
+        <label class="rm-package-option" for="pkg-connector-{{ forloop.counter }}">
+          <input type="checkbox" name="connectors" id="pkg-connector-{{ forloop.counter }}" value="{{ connector.pk }}" {% if token in selected_connectors %}checked{% endif %}>
+          <span><strong>{{ connector.connector_id }}</strong><span class="rm-package-option-desc">{{ connector.mesci_description }}</span>{% if connector.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review</span>{% endif %}</span>
+        </label>
+        {% endwith %}
+        {% endfor %}
       </fieldset>
-      <p id="package-no-match" class="text-muted" hidden>No parts match the current filter.</p>
+      <p id="package-no-match" class="text-muted" hidden>No references match the current filter.</p>
       {% else %}
-      <p>No existing parts are available. <a href="{% url 'add_part' %}">Add a part</a> first.</p>
+      <p>No existing references are available. <a href="{% url 'add_part' %}">Add a part</a> first.</p>
       {% endif %}
     </section>
     <div class="rm-form-actions">
-      <button type="submit" class="btn btn-primary" {% if conflict or not all_parts %}disabled{% endif %}>Save Package</button>
+      <button type="submit" class="btn btn-primary" {% if conflict or not all_parts and not all_connectors %}disabled{% endif %}>Save Package</button>
       <a href="{% if package %}{% url 'package_detail' package.pk %}{% else %}{% url 'package_list' %}{% endif %}" class="btn btn-secondary">Cancel</a>
     </div>
   </form>

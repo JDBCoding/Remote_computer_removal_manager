@@ -12,7 +12,7 @@
 <p>Use only operations requested from QA. Verify every reference against approved documentation.</p>
 </section>
 <section class="rm-form-panel">
-<div class="rm-panel-title">Part / operation assignments</div>
+<div class="rm-panel-title">Part or connector / operation assignments</div>
 <div id="workspace-entries"></div>
 <button type="button" id="add-row" class="btn btn-secondary">+ Add removal</button>
 <p id="setup-error" role="alert"></p>
@@ -41,12 +41,12 @@
  function append(number = "") {
    const row = document.createElement("div"); row.className = "rm-requirement-editor rm-form-grid rm-form-grid-2";
    const part = document.createElement("select"); part.name = "parts"; part.className = "form-select"; part.required = true;
-   const search = document.createElement("input"); search.type = "search"; search.className = "form-control"; search.placeholder = "Part number or description";
+   const search = document.createElement("input"); search.type = "search"; search.className = "form-control"; search.placeholder = "Part number, connector ID or description";
    function filterParts(selected) {
      const query = search.value.trim().toLowerCase();
-     part.replaceChildren(); option(part, "", "Select a part");
-     catalog.filter(p => p.number === selected || (p.number + " " + p.description).toLowerCase().includes(query))
-       .forEach(p => option(part, p.number, p.number + " — " + p.description));
+     part.replaceChildren(); option(part, "", "Select a part or connector");
+     catalog.filter(p => p.number === selected || (p.label + " " + p.description).toLowerCase().includes(query))
+       .forEach(p => option(part, p.number, p.label + " — " + p.description));
      part.value = selected;
    }
    filterParts(number);
@@ -60,10 +60,29 @@
      list.forEach(l => option(loc, l.id, l.name + " · STA " + l.sta + " / BL " + l.bl + " / WL " + l.wl));
      if (list.length === 1) loc.value = list[0].id;
    }
-   part.addEventListener("change", locations); locations();
-   field(row, "Search parts", search); field(row, "Part number", part); field(row, "Operation number", op); field(row, "Installation location", loc);
+   const suggestions = document.createElement("div"); suggestions.className = "rm-field rm-field-full";
+   function showSuggestions() {
+     suggestions.replaceChildren();
+     const selected = catalog.find(p => p.number === part.value);
+     if (!selected || !selected.mates.length) return;
+     const heading = document.createElement("p"); heading.textContent = "Mating connectors — select any to add separately (verify applicability)."; suggestions.append(heading);
+     selected.mates.forEach(token => {
+       const c = catalog.find(p => p.number === token); if (!c) return;
+       const label = document.createElement("label"); const checkbox = document.createElement("input"); checkbox.type = "checkbox";
+       let addedRow = null;
+       checkbox.addEventListener("change", () => {
+         if (checkbox.checked) {
+           if (entries.children.length >= 100) { checkbox.checked = false; return; }
+           addedRow = append(token); if (addedRow) addedRow.addEventListener("removed", () => { checkbox.checked = false; addedRow = null; });
+         } else if (addedRow && addedRow.isConnected) { addedRow.remove(); refresh(); }
+       });
+       label.append(checkbox, document.createTextNode(" " + c.label)); suggestions.append(label);
+     });
+   }
+   part.addEventListener("change", () => { locations(); showSuggestions(); }); locations(); showSuggestions();
+   field(row, "Search parts or connectors", search); field(row, "Part or connector", part); field(row, "Operation number", op); field(row, "Installation location", loc);
    const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-secondary remove-row"; remove.textContent = "Remove entry";
-   remove.addEventListener("click", () => { row.remove(); refresh(); }); row.append(remove); entries.append(row); refresh();
+   remove.addEventListener("click", () => { row.dispatchEvent(new Event("removed")); row.remove(); refresh(); }); row.append(suggestions, remove); entries.append(row); refresh(); return row;
  }
  add.addEventListener("click", () => append());
  form.addEventListener("submit", e => {
@@ -71,7 +90,7 @@
    if (ops.some(x => !x) || new Set(ops).size !== ops.length) { e.preventDefault(); error.textContent = "Each removal needs its own unique operation number."; }
  });
  if (initial.length) initial.forEach(append); else append();
- if (!catalog.length) error.textContent = "Add parts to the database before starting a workspace.";
+ if (!catalog.length) error.textContent = "Add parts or connectors to the database before starting a workspace.";
 })();
 </script>
 {% endblock %}

@@ -14,23 +14,23 @@
 <div class="rm-panel-title">Planning Entries</div>
 {% if package %}<div class="alert alert-info" role="note"><strong>Package: {{ package.name }}</strong> — Review the preselected historical references, remove any entries that do not apply, and enter each operation number yourself. Verify against approved documentation.</div>{% endif %}
 {{ package_part_numbers|json_script:"package-part-numbers" }}
-<p>Choose a part and enter its operation number. Add another entry for each additional removal, even if the part number is the same.</p>
-{% if parts %}
+<p>Choose a part or connector and enter its operation number. Add another entry for each additional removal, even if the part number is the same.</p>
+{% if parts or connectors %}
 <div id="planning-entries" class="rm-requirements-formset"></div>
 <template id="planning-entry">
 <div class="rm-requirement-editor">
 <div class="rm-form-grid rm-form-grid-2">
-<div class="rm-field"><label>Part Number<select name="parts" class="form-select" required><option value="">Select a part</option>{% for part in parts %}<option value="{{ part.pk }}">{{ part.part_number }} — {{ part.description }}</option>{% endfor %}</select></label></div>
+<div class="rm-field"><label>Part or connector<select name="parts" class="form-select" required><option value="">Select a part or connector</option>{% for part in parts %}<option value="{{ part.pk }}">{{ part.part_number }} — {{ part.description }}</option>{% endfor %}{% for token, connector in connectors %}<option value="{{ token }}">{{ connector.mesci_description }}</option>{% endfor %}</select></label></div>
 <div class="rm-field"><label>Operation Number<input name="operations" class="form-control" maxlength="10" required></label></div>
 </div>
 <button type="button" class="btn btn-secondary remove-entry">Remove Entry</button>
 </div>
 </template>
 <button type="button" id="add-entry" class="btn btn-secondary">+ Add Planning Entry</button>
-{% else %}<p>No parts found in the database.</p>{% endif %}
+{% else %}<p>No parts or connectors found in the database.</p>{% endif %}
 </section>
 <div class="rm-form-actions">
-<button type="submit" class="btn btn-primary" {% if not parts %}disabled{% endif %}>Build Planning Request</button>
+<button type="submit" class="btn btn-primary" {% if not parts and not connectors %}disabled{% endif %}>Build Planning Request</button>
 <a href="{% url 'home' %}" class="btn btn-secondary">Cancel</a>
 </div>
 </form>

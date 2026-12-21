@@ -28,7 +28,7 @@
 {% csrf_token %}
 <input type="hidden" name="job_number" value="{{ log }}">
 <input type="hidden" name="workspace" value="1">
-{% for row in rows %}<input type="hidden" name="parts" value="{{ row.number }}"><input type="hidden" name="operations" value="{{ row.op }}">{% endfor %}
+{% for row in rows %}<input type="hidden" name="parts" value="{{ row.token }}"><input type="hidden" name="operations" value="{{ row.op }}">{% endfor %}
 <label for="notes">Planning notes (optional)</label><textarea name="notes" id="notes" class="form-control" rows="2"></textarea>
 <button type="submit" class="btn btn-primary" id="build-plan">Submit to Planning</button>
 <p>Complete your MESCI entries before submitting. This prepares a Planning request; it does not verify or sign off MESCI operations.</p>
@@ -56,7 +56,7 @@
    $("jump").value = String(index); $("previous").disabled = index === 0; $("next").disabled = index === rows.length-1;
    $("part-heading").textContent = "OP " + row.op + " / " + row.number + " — " + row.description;
    $("location").textContent = "Installation location: " + row.location;
-   $("flag").textContent = [row.flagged ? "Pending deletion review — verify this reference before use." : "", row.xml_reference ? "XML-derived boom reference: verify calculated location and drawing candidates against approved engineering data before transfer." : ""].filter(Boolean).join(" ");
+   $("flag").textContent = [row.flagged ? "Pending deletion review — verify this reference before use." : "", row.xml_reference ? "XML-derived reference: verify calculated location and drawing candidates against approved engineering data before transfer." : ""].filter(Boolean).join(" ");
    const fields = $("transfer-fields"); fields.replaceChildren();
    row.fields.forEach((f,i) => {
      const line = document.createElement("div"); line.className = "transfer-line";

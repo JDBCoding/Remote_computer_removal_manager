@@ -6,6 +6,9 @@ from django.db.models import Case, When, IntegerField, Value, F, CharField
 from django.db.models.functions import Lower
 
 
+COORDINATE_SYSTEMS = [("airplane", "Airplane"), ("boom", "Boom")]
+
+
 INSTALLATION_REQUIREMENTS = [
     ("TORQUE", "TORQUE"),
     ("SEAL", "SEAL"),
@@ -94,6 +97,7 @@ class PartInstallation(models.Model):
    )
    xml_source_id = models.CharField(max_length=24, null=True, blank=True, editable=False)
    xml_source_data = models.JSONField(default=dict, blank=True, editable=False)
+   coordinate_system = models.CharField(max_length=8, choices=COORDINATE_SYSTEMS, blank=True, default="")
    sta = models.CharField(max_length=20, blank=True)
    bl = models.CharField(max_length=20, blank=True)
    wl = models.CharField(max_length=20, blank=True)
@@ -111,7 +115,8 @@ class PartInstallation(models.Model):
        from .parts_xml_import import coordinates_for_version, AIRPLANE_VERSION
        try:
            version = self.xml_source_data["conversion"]
-           matches = (self.sta, self.bl, self.wl) == coordinates_for_version(self.xml_source_data["mid"], version)
+           from .location_names import location_version
+           matches = location_version(self) == version and (self.sta, self.bl, self.wl) == coordinates_for_version(self.xml_source_data["mid"], version)
        except (KeyError, TypeError, ValueError, OverflowError):
            matches = False
        if not matches:
@@ -179,6 +184,7 @@ class RemovalPackage(models.Model):
     description = models.TextField(max_length=2000, blank=True)
     parts = models.ManyToManyField(Part, through="RemovalPackageMember",
                                    related_name="removal_packages")
+    connectors = models.ManyToManyField("Connector", through="RemovalPackageConnectorMember", related_name="removal_packages")
     revision = models.PositiveIntegerField(default=1)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -211,6 +217,7 @@ class RemovalPackageRevision(models.Model):
     keywords = models.CharField(max_length=240, blank=True)
     description = models.TextField(max_length=2000, blank=True)
     part_numbers = models.JSONField(default=list)
+    connector_ids = models.JSONField(default=list)
     changed_by = models.CharField(max_length=150, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -256,3 +263,86 @@ class SoftwareFeedback(models.Model):
 
     def __str__(self):
         return f"Feedback #{self.pk}: {self.subject}"
+
+class Connector(models.Model):
+    """A distinct equipment reference, with its own single physical location."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    connector_id = models.CharField(max_length=64, unique=True)
+    mating_part_number = models.CharField("M/W part number", max_length=64, blank=True, db_index=True)
+    coordinate_system = models.CharField(max_length=8, choices=COORDINATE_SYSTEMS)
+    sta = models.CharField(max_length=20)
+    bl = models.CharField(max_length=20)
+    wl = models.CharField(max_length=20)
+    notes = models.TextField(blank=True)
+    deletion_reason = models.TextField(blank=True)
+    deletion_flagged_at = models.DateTimeField(null=True, blank=True)
+    xml_source_data = models.JSONField(default=dict, blank=True, editable=False)
+    hirf_status = models.CharField(max_length=20, choices=[("incomplete", "Check incomplete"), ("found", "Found in reference"),
+        ("not_confirmed", "Not confirmed"), ("review", "Administrator review")], default="incomplete", editable=False)
+    hirf_evidence = models.JSONField(default=dict, blank=True, editable=False)
+
+    class Meta:
+        ordering = ["connector_id"]
+
+    @property
+    def description(self):
+        return f"{self.connector_id} CONNECTOR"
+
+    @property
+    def mesci_description(self):
+        label = f"CONNECTOR {self.connector_id}"
+        return f"{label} M/W {self.mating_part_number}" if self.mating_part_number else label
+
+    @property
+    def mating_part(self):
+        if self.mating_part_number:
+            return Part.objects.filter(part_number__iexact=self.mating_part_number).first()
+        return None
+
+    def save(self, *args, **kwargs):
+        self.connector_id = self.connector_id.strip().upper()
+        self.mating_part_number = self.mating_part_number.strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return self.connector_id
+
+
+class ConnectorDrawing(models.Model):
+    connector = models.ForeignKey(Connector, on_delete=models.CASCADE, related_name="drawing_refs")
+    dwg = models.CharField(max_length=50)
+    sht = models.CharField(max_length=20, blank=True)
+    rev = models.CharField(max_length=20, blank=True)
+    note = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["connector", "dwg", "sht", "rev"],
+                                                name="unique_connector_drawing")]
+
+
+class ConnectorRequirement(models.Model):
+    connector = models.ForeignKey(Connector, on_delete=models.CASCADE, related_name="requirements")
+    requirement_type = models.CharField(max_length=10, choices=[("BOND", "BOND"), ("TORQUE", "TORQUE"), ("HIRF", "HIRF")])
+    note = models.TextField(blank=True)
+    automatic = models.BooleanField(default=False, editable=False)
+
+class RemovalPackageConnectorMember(models.Model):
+    package = models.ForeignKey(RemovalPackage, on_delete=models.CASCADE, related_name="connector_members")
+    connector = models.ForeignKey(Connector, on_delete=models.PROTECT, related_name="package_memberships")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["package", "connector"], name="unique_removal_package_connector")]
+
+class HIRFReference(models.Model):
+    coordinate_system = models.CharField(max_length=8, choices=COORDINATE_SYSTEMS, primary_key=True)
+    drawing = models.CharField(max_length=64)
+    sheet = models.CharField(max_length=20)
+    revision = models.CharField(max_length=20)
+    filename = models.CharField(max_length=255)
+    digest = models.CharField(max_length=64)
+    pdf_data = models.BinaryField(editable=False)
+    pages = models.JSONField(default=list, editable=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.get_coordinate_system_display()} HIRF — {self.drawing} SHT {self.sheet} REV {self.revision}"

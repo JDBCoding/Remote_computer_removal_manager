@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ET
 from django.db import transaction
 from django.db.models import Q
 from .models import Part, PartInstallation, DrawingReference
-from .location_names import names_in_reference_frame, display_name, refresh_location_names
+from .location_names import names_in_reference_frame, display_name, refresh_location_names, location_version
 
 NS = "{urn:schemas-microsoft-com:office:spreadsheet}"
 FIELDS = ("Part Number", "Part Name", "Part Number (top level)", "Part Number (next higher)", "Part Number (assembly)", "X min", "X max", "Y min", "Y max", "Z min", "Z max")
@@ -259,7 +259,7 @@ def plan_locations(report):
             status, issue = "conflict", "More than one matching XML location."
         elif loc is None:
             status = "new"
-        elif loc.xml_source_id and loc.xml_source_data.get("conversion") != rec["conversion"]:
+        elif (loc.coordinate_system or loc.xml_source_id) and (location_version(loc) != rec["conversion"] or (loc.xml_source_id and loc.xml_source_data.get("conversion") != rec["conversion"])):
             status, issue = "conflict", "Existing XML location uses a different coordinate system; it will not be overwritten."
         elif loc.xml_source_id and {k: v for k, v in loc.xml_source_data.items() if k != "source_verified"} != {k: v for k, v in source_metadata(rec).items() if k != "source_verified"}:
             status, issue = "conflict", "Existing XML source metadata differs from this export."
@@ -284,7 +284,7 @@ def preview_locations(report):
     # Include all current locations for each part, not just rows in this upload.
     by_part = {}
     for loc in PartInstallation.objects.filter(part_id__in={rec["pn"] for rec, _, _, _ in plan}):
-        by_part.setdefault(loc.part_id, {})[loc.pk] = (loc.name, (loc.sta, loc.bl, loc.wl), None, loc.xml_source_data.get("conversion"))
+        by_part.setdefault(loc.part_id, {})[loc.pk] = (loc.name, (loc.sta, loc.bl, loc.wl), None, location_version(loc))
     for index, (rec, loc, status, _) in enumerate(plan):
         if status != "conflict":
             group = by_part.setdefault(rec["pn"], {})

@@ -40,7 +40,7 @@ class PartWorkflowTests(TestCase):
             parser = NavLinks()
             parser.feed(response.content.decode())
             expected = [reverse("home"), reverse("home"), reverse("package_list"),
-                        reverse("workspace"), reverse("planning_request_create")]
+                        reverse("workspace")]
             if admin:
                 expected.append(reverse("software_updates"))
             expected += [reverse("admin:index"), reverse("how_to_use"), reverse("contact")]

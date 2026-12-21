@@ -9,6 +9,7 @@
             Aircraft part removals and installation requirements
          </div>
       </div>
+      <div class="rm-action-row mb-3"><a href="{% url 'home' %}" class="btn btn-primary" aria-label="Parts (selected)">Parts</a><a href="{% url 'connector_home' %}" class="btn btn-secondary">Connectors</a></div>
       <form method="get" role="search" class="mb-3">
          <label for="partSearch" class="form-label">Search Part Number, Drawing Number or Description</label>
          <input type="search" name="q" id="partSearch" class="form-control" value="{{ query }}" maxlength="100" placeholder="Enter part number, drawing number or description">
@@ -125,6 +126,9 @@
                      <div>Location Notes</div>
                      <div>{{ installation.notes|default:"—" }}</div>
                   </div>
+                  {% if installation.ivt_url %}
+                  <div class="rm-action-row mt-3"><a href="{{ installation.ivt_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Locate in IVT</a><a href="{% url 'how_to_use' %}#ivt">How to set up IVT</a></div>
+                  {% else %}<p class="text-muted">IVT link unavailable. Confirm the coordinate system and location values.</p>{% endif %}
                   <div class="mt-3">
                      <h4 class="rm-drawing-heading">Reference drawings</h4>
                      {% for ref in installation.drawing_refs.all %}

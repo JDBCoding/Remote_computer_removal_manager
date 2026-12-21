@@ -64,6 +64,10 @@
 <input type="text" name="location_0_name" id="location_0_name" class="form-control" value="DEFAULT">
 </div>
 <div class="rm-field">
+<label for="location_0_coordinate_system">Coordinate system</label>
+<select name="location_0_coordinate_system" id="location_0_coordinate_system" class="form-select"><option value="">Not confirmed</option><option value="airplane">Airplane</option><option value="boom">Boom</option></select>
+</div>
+<div class="rm-field">
 <label for="location_0_sta">STA</label>
 <input type="text" name="location_0_sta" id="location_0_sta" class="form-control">
 </div>
@@ -151,6 +155,10 @@
 </div>
 
                 {% else %}{{ form.name.as_hidden }}{% endif %}
+<div class="rm-field">
+<label for="{{ form.coordinate_system.id_for_label }}">Coordinate system</label>
+{{ form.coordinate_system }}
+</div>
 <div class="rm-field">
 <label for="{{ form.sta.id_for_label }}">STA</label>
 

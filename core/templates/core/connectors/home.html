@@ -1,0 +1,46 @@
+{% extends 'core/base.html' %}
+{% block content %}
+<section class="rm-home-layout">
+  <aside class="rm-operations-panel">
+    <div class="rm-page-header"><h1 class="rm-page-title">Connectors</h1><div class="rm-page-subtitle">Connector reference catalogue</div></div>
+    <div class="rm-action-row mb-3"><a href="{% url 'home' %}" class="btn btn-secondary">Parts</a><a href="{% url 'connector_home' %}" class="btn btn-primary" aria-label="Connectors (selected)">Connectors</a></div>
+    <form method="get" role="search" class="mb-3">
+      <label for="connector-search">Search connector ID, drawing number or M/W part number</label>
+      <input class="form-control" type="search" name="q" id="connector-search" value="{{ query }}" maxlength="100">
+      <div class="rm-action-row mt-2"><button type="submit" class="btn btn-primary">Search</button>{% if query %}<a href="{% url 'connector_home' %}" class="btn btn-secondary">Clear</a>{% endif %}</div>
+    </form>
+    <form method="get">
+      {% if query %}<input type="hidden" name="q" value="{{ query }}"><p>{{ connectors|length }} matching connector{{ connectors|length|pluralize }}</p>{% endif %}
+      <label for="connector-select">Select Connector</label>
+      <select class="form-select" id="connector-select" name="connector" onchange="this.form.submit()">
+        <option value="">-- Choose a connector --</option>
+        {% for connector in connectors %}<option value="{{ connector.pk }}" {% if selected.pk == connector.pk %}selected{% endif %}>{{ connector.connector_id }}{% if connector.mating_part_number %} · M/W {{ connector.mating_part_number }}{% endif %}{% if connector.deletion_flagged_at %} [Review pending]{% endif %}</option>{% endfor %}
+      </select>
+      <noscript><button type="submit" class="btn btn-primary">View</button></noscript>
+    </form>
+    <div class="rm-action-row mt-3"><a href="{% url 'connector_add' %}" class="btn btn-success">Add Connector</a></div>
+    <div class="rm-status-panel"><div class="rm-status-label">Total Connectors</div><div class="rm-status-value">{{ total }}</div></div>
+  </aside>
+  <section class="rm-home-content">
+  {% if selected %}
+    <div class="card rm-part-record"><div class="card-body">
+      <div class="rm-part-header"><div><div class="rm-page-subtitle">SELECTED CONNECTOR</div><h2 class="part-number">{{ selected.connector_id }}</h2></div><a class="btn btn-warning" href="{% url 'connector_edit' selected.pk %}">Edit Connector</a></div>
+      {% if selected.deletion_flagged_at %}<div class="alert alert-warning"><strong>Pending deletion review</strong><p>{{ selected.deletion_reason }}</p></div>{% else %}<a href="{% url 'connector_flag' selected.pk %}" class="btn btn-secondary mb-3">Flag for Deletion</a>{% endif %}
+      <div class="spec-grid"><div>Description</div><div>{{ selected.description }}</div><div>M/W</div><div>{% if mating_part %}<a href="{% url 'home' %}?part_number={{ mating_part.pk|urlencode }}">{{ selected.mating_part_number }}</a>{% else %}{{ selected.mating_part_number|default:"—" }}{% endif %}</div><div>Notes</div><div>{{ selected.notes|default:"—" }}</div></div>
+      <div class="card mt-3 rm-location-record"><div class="card-body">
+        <h3 class="rm-page-title rm-location-title">Installation Location</h3>
+        <div class="spec-grid"><div>STA</div><div>{{ selected.sta }}</div><div>BL</div><div>{{ selected.bl }}</div><div>WL</div><div>{{ selected.wl }}</div></div>
+        {% if ivt_url %}<div class="rm-action-row mt-3"><a href="{{ ivt_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Locate in IVT</a><a href="{% url 'how_to_use' %}#ivt">How to set up IVT</a></div>{% endif %}
+        <h4 class="rm-drawing-heading mt-3">Reference drawings</h4>
+        {% for ref in selected.drawing_refs.all %}<div class="spec-grid mb-2"><div>Drawing</div><div>{{ ref.dwg }}</div><div>Sheet</div><div>{{ ref.sht }}</div><div>Revision</div><div>{{ ref.rev }}</div><div>DWG Note</div><div>{{ ref.note }}</div></div>{% empty %}<p>No drawing references found.</p>{% endfor %}
+      </div></div>
+    </div></div>
+    <div class="card rm-requirements-record mt-3"><div class="card-body"><h3 class="rm-page-title">Installation Requirements</h3>{% if selected.hirf_status == "review" %}<p class="alert alert-warning">HIRF requirement requires administrator review; existing requirement retained.</p>{% elif selected.hirf_status == "incomplete" %}<p class="text-muted">HIRF reference check incomplete.</p>{% elif selected.hirf_status == "not_confirmed" %}<p class="text-muted">HIRF not confirmed by searchable reference text. Verify against approved sources.</p>{% endif %}<div class="rm-requirement-grid">
+      {% for req in selected.requirements.all %}<div class="rm-requirement-item"><div class="rm-requirement-type">{{ req.get_requirement_type_display }}</div><div class="rm-requirement-note">{{ req.note }}</div></div>{% empty %}<p>No requirements recorded.</p>{% endfor %}
+    </div></div></div>
+  {% else %}
+    <div class="rm-empty-state"><h2 class="rm-empty-title">Select a connector to get started</h2><div class="rm-empty-subtitle">{% if query and not connectors %}No matching connectors found.{% else %}Search by connector ID, drawing or mating part number.{% endif %}</div></div>
+  {% endif %}
+  </section>
+</section>
+{% endblock %}

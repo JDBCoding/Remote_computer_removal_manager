@@ -16,8 +16,11 @@ from .models import (
     PlanningRequest,
     PlanningRequestItem,
     RemovalPackageMember,
+    Connector,
 )
-from .location_names import refresh_location_names, names_in_reference_frame, display_name
+from .ivt import locator_for_part
+from .removal_refs import connector_lookup, connector_token, operation_key
+from .location_names import refresh_location_names, names_in_reference_frame, display_name, location_version
 from .forms import (
     PartForm,
     PartEditForm,
@@ -76,8 +79,9 @@ def home(request):
         ).order_by("id")
         installations = list(installations)
         names = names_in_reference_frame([(loc.sta, loc.bl, loc.wl) for loc in installations],
-                                         [loc.xml_source_data.get("conversion") for loc in installations])
+                                         [location_version(loc) for loc in installations])
         for loc, calculated in zip(installations, names):
+            loc.ivt_url = locator_for_part(loc)
             loc.relative_name = display_name(loc.name, calculated)
             loc.name_needs_review = calculated is None
     return render(
@@ -124,6 +128,9 @@ def add_part(request):
                     raise ValueError
             except ValueError:
                 return HttpResponseBadRequest('Invalid location or drawing count.')
+            coordinate_system = request.POST.get("location_0_coordinate_system", "")
+            if coordinate_system not in ("", "airplane", "boom"):
+                return HttpResponseBadRequest("Invalid coordinate system.")
             part = part_form.save()
             default_installation = part.ensure_default_installation()
             for location_index in range(location_count):
@@ -137,6 +144,7 @@ def add_part(request):
                 if location_index == 0:
                     installation = default_installation
                     installation.name = location_name or "DEFAULT"
+                    installation.coordinate_system = coordinate_system
                     installation.sta = sta
                     installation.bl = bl
                     installation.wl = wl
@@ -211,6 +219,7 @@ def _rename_part_number(old_number, new_number):
         model.objects.filter(part_id=old_number).update(part_id=new_number)
     # Fail inside the edit savepoint if a reference was not moved. Historical
     # package revision snapshots deliberately retain their original identifiers.
+    Connector.objects.filter(mating_part_number__iexact=old_number).update(mating_part_number=new_number)
     connection.check_constraints()
 
 
@@ -408,6 +417,7 @@ def planning_request_create(request, package_id=None):
         if len(job_number) > 10:
             return HttpResponseBadRequest("Job number exceeds 10 characters.")
         by_number = {part.pk: part for part in parts.filter(pk__in=selected)}
+        by_number.update(connector_lookup(selected))
         if len(by_number) != len(set(selected)):
             return HttpResponseBadRequest("A selected part is no longer available.")
         lines = []
@@ -417,9 +427,10 @@ def planning_request_create(request, package_id=None):
             lines.append(f"Notes: {notes}")
         if lines:
             lines.append("")
-        for number, op in zip(selected, operations):
+        for number, op in sorted(zip(selected, operations), key=lambda entry: operation_key(entry[1])):
             part = by_number[number]
-            lines.extend([f"OP: {op}", f"Part: {number}",
+            label = part.mesci_description if isinstance(part, Connector) else f"Part: {number}"
+            lines.extend([f"OP: {op}", label,
                           "Planning please add the following data collect/s:"])
             requirements = list(part.requirements.all())
             for req in requirements:
@@ -437,8 +448,9 @@ def planning_request_create(request, package_id=None):
         from .models import RemovalPackage
         package = get_object_or_404(RemovalPackage, pk=package_id)
         package_part_numbers = list(package.parts.sorted_for_planning().values_list("pk", flat=True))
+        package_part_numbers += [connector_token(c) for c in package.connectors.all()]
     return render(request, "core/planning_request_form.html", {
-        "parts": parts, "package": package, "package_part_numbers": package_part_numbers,
+        "parts": parts, "connectors": [(connector_token(c), c) for c in Connector.objects.all()], "package": package, "package_part_numbers": package_part_numbers,
     })
 
 

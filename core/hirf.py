@@ -1,0 +1,92 @@
+"""Local reference search only. A missing text match is never a finding of no requirement."""
+import hashlib
+import re
+from io import BytesIO
+from django.db import transaction
+from .models import Connector, ConnectorRequirement, HIRFReference
+
+MAX_BYTES = 20 * 1024 * 1024
+MAX_PAGES = 500
+TOKEN = re.compile(r"[A-Z0-9]+(?:[_.\/-][A-Z0-9]+)*(?:\([0-9]+\))?")
+
+
+def extract_text(raw):
+    if not raw.startswith(b"%PDF-") or len(raw) > MAX_BYTES:
+        raise ValueError("Choose a PDF up to 20 MB.")
+    from pypdf import PdfReader
+    try:
+        reader = PdfReader(BytesIO(raw))
+        if reader.is_encrypted or not 0 < len(reader.pages) <= MAX_PAGES:
+            raise ValueError("Encrypted PDFs and PDFs exceeding 500 pages are not supported.")
+        pages = [(page.extract_text() or "").upper() for page in reader.pages]
+        if not any(text.strip() for text in pages):
+            raise ValueError("No searchable text found. Use an approved searchable PDF.")
+        if sum(map(len, pages)) > 8_000_000:
+            raise ValueError("Extracted text is too large.")
+        return pages
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError("Unable to read this PDF. The existing reference was preserved.") from exc
+
+
+def index_pages(pages):
+    index = {}
+    for number, page in enumerate(pages, 1):
+        for token in set(TOKEN.findall(page.upper())):
+            index.setdefault(token, []).append(number)
+    return index
+
+
+def matching_pages(identifier, pages, index):
+    identifier = identifier.strip().upper()
+    if TOKEN.fullmatch(identifier):
+        return index.get(identifier, [])
+    # Preserve multi-token identifiers; do not use partial matches.
+    pattern = re.compile(r"(?<![A-Z0-9_./-])" + re.escape(identifier) + r"(?![A-Z0-9_./-]|\([0-9]+\))")
+    return [number for number, page in enumerate(pages, 1) if pattern.search(page.upper())]
+
+
+def sync_hirf(connector, reference=None, index=None):
+    if reference is None:
+        reference = HIRFReference.objects.defer("pdf_data").filter(pk=connector.coordinate_system).first()
+    current = list(connector.requirements.filter(requirement_type="HIRF"))
+    previous = connector.hirf_status
+    evidence = {}
+    if reference:
+        if index is None:
+            index = index_pages(reference.pages)
+        matches = matching_pages(connector.connector_id, reference.pages, index)
+        evidence = {"drawing": reference.drawing, "sheet": reference.sheet, "revision": reference.revision,
+                    "digest": reference.digest, "pages": matches}
+        if matches:
+            status = "found"
+            note = (f"Reference match: {reference.drawing} SHT {reference.sheet} REV {reference.revision}; "
+                    f"PDF page(s) {', '.join(map(str, matches))}. Verify applicability against approved drawing.")
+            if not current:
+                ConnectorRequirement.objects.create(connector=connector, requirement_type="HIRF", note=note, automatic=True)
+            else:
+                connector.requirements.filter(requirement_type="HIRF", automatic=True).update(note=note)
+        elif current and (previous in ("found", "review") or any(r.automatic for r in current)):
+            status = "review"
+        else:
+            status = "not_confirmed"
+    else:
+        status = "review" if current and (previous in ("found", "review") or any(r.automatic for r in current)) else "incomplete"
+    Connector.objects.filter(pk=connector.pk).update(hirf_status=status, hirf_evidence=evidence)
+    connector.hirf_status, connector.hirf_evidence = status, evidence
+    return status
+
+
+@transaction.atomic
+def replace_reference(*, coordinate_system, drawing, sheet, revision, filename, raw, pages):
+    reference, _ = HIRFReference.objects.update_or_create(
+        coordinate_system=coordinate_system,
+        defaults={"drawing": drawing, "sheet": sheet, "revision": revision, "filename": filename,
+                  "digest": hashlib.sha256(raw).hexdigest(), "pdf_data": raw, "pages": pages})
+    index = index_pages(pages)
+    counts = {}
+    for connector in Connector.objects.filter(coordinate_system=coordinate_system).iterator():
+        status = sync_hirf(connector, reference, index)
+        counts[status] = counts.get(status, 0) + 1
+    return counts

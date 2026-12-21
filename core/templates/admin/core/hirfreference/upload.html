@@ -1,0 +1,6 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<p>Upload the approved drawing PDF for the selected coordinate system. Replacing a reference automatically rechecks its connectors; prior requirements are preserved and flagged when matches disappear. No match is not proof that a requirement is absent.</p>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}
+<input type="submit" value="Replace reference and recheck"></form>
+{% endblock %}

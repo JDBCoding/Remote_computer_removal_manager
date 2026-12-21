@@ -22,7 +22,7 @@
     <div class="rm-package-grid">
       {% for package in packages %}
       <article class="rm-package-card">
-        <div class="rm-package-card-meta"><span>{{ package.part_count }} part{{ package.part_count|pluralize }}</span><span>Rev {{ package.revision }}</span></div>
+        <div class="rm-package-card-meta"><span>{{ package.part_count }} part{{ package.part_count|pluralize }} · {{ package.connector_count }} connector{{ package.connector_count|pluralize }}</span><span>Rev {{ package.revision }}</span></div>
         <h2><a href="{% url 'package_detail' package.pk %}">{{ package.name }}</a></h2>
         {% if package.description %}<p>{{ package.description|truncatechars:160 }}</p>{% endif %}
         {% if package.keywords %}<div class="rm-package-keywords">{{ package.keywords }}</div>{% endif %}

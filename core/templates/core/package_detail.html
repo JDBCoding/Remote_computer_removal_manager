@@ -5,7 +5,7 @@
     <div>
       <div class="rm-form-kicker">Removal package · Revision {{ package.revision }}</div>
       <h1 class="rm-form-title">{{ package.name }}</h1>
-      <p class="rm-form-subtitle">Updated {{ package.updated_at|date:"M j, Y" }} · {{ parts|length }} associated part{{ parts|length|pluralize }}</p>
+      <p class="rm-form-subtitle">Updated {{ package.updated_at|date:"M j, Y" }} · {{ parts|length }} part{{ parts|length|pluralize }} · {{ connectors|length }} connector{{ connectors|length|pluralize }}</p>
     </div>
     <div class="rm-action-row">
       <a class="btn btn-secondary" href="{% url 'package_list' %}">All Packages</a>
@@ -18,8 +18,8 @@
     {% if package.keywords %}<p class="rm-package-keywords"><strong>Keywords:</strong> {{ package.keywords }}</p>{% endif %}
     <div class="alert alert-warning" role="note">This is a historical reference collection, not an approved list of required removals or a removal sequence. Verify every part and location against approved documentation before using the package.</div>
     <div class="rm-package-heading-row">
-      <h2 class="rm-package-section-title">Associated Parts</h2>
-      {% if parts %}<a href="{% url 'package_workspace' package.pk %}" class="btn btn-primary">Start Removal Workspace</a> <a href="{% url 'package_plan' package.pk %}" class="btn btn-primary">Build Planning Request</a>{% endif %}
+      <h2 class="rm-package-section-title">Associated Parts and Connectors</h2>
+      {% if parts or connectors %}<a href="{% url 'package_workspace' package.pk %}" class="btn btn-primary">Start Removal Workspace</a> <a href="{% url 'package_plan' package.pk %}" class="btn btn-primary">Build Planning Request</a>{% endif %}
     </div>
     <div class="rm-package-members">
       {% for part in parts %}
@@ -36,7 +36,15 @@
         </div>
         <a class="btn btn-secondary btn-sm" href="{% url 'home' %}?part_number={{ part.pk|urlencode }}">View Part</a>
       </article>
-      {% empty %}<p>No parts are associated with this package. Edit it to add references.</p>{% endfor %}
+      {% endfor %}
+      {% for connector in connectors %}
+      <article class="rm-package-member">
+        <div><a class="rm-package-number" href="{% url 'connector_home' %}?connector={{ connector.pk }}">{{ connector.connector_id }}</a><p>{{ connector.mesci_description }}</p>{% if connector.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review — verify reference</span>{% endif %}</div>
+        <div class="rm-package-member-locations"><span>STA {{ connector.sta }} / BL {{ connector.bl }} / WL {{ connector.wl }}</span></div>
+        <a class="btn btn-secondary btn-sm" href="{% url 'connector_home' %}?connector={{ connector.pk }}">View Connector</a>
+      </article>
+      {% endfor %}
+      {% if not parts and not connectors %}<p>No references are associated with this package.</p>{% endif %}
     </div>
   </section>
 </section>

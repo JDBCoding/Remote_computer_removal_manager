@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load static %}
 
 {% block content %}
 <section class="rm-howto-page rm-guide" id="guide-top" aria-labelledby="guide-title">
@@ -23,6 +24,8 @@
       <h2>Using the application</h2>
       <a href="#parts">Find, add and edit parts</a>
       <a href="#locations">Locations and drawings</a>
+      <a href="#connectors">Connectors</a>
+      <a href="#ivt">IVT setup and locator</a>
       <a href="#requirements">Installation requirements</a>
       <a href="#packages">Removal packages</a>
       <a href="#workspace">Removal workspace and MESCI</a>
@@ -33,6 +36,7 @@
       <h2>Administrator guide</h2>
       <a href="#admin">Accounts and data oversight</a>
       <a href="#import">XML bulk import</a>
+      <a href="#hirf">HIRF reference management</a>
       <a href="#review">Deletion review and feedback inbox</a>
       <a href="#maintenance">Backups, email and software updates</a>
       <a href="#handoff">Administrator handoff checklist</a>
@@ -118,6 +122,23 @@
     <a class="btn btn-secondary" href="{% url 'workspace' %}">Open Removal Workspace</a>
   </section>
 
+  <section class="rm-form-panel rm-guide-section" id="connectors">
+    <h3>Connector references</h3>
+    <p>Use the Parts / Connectors toggle to search by connector ID, drawing number or M/W part number. Add a connector if no matching ID exists. Choose the coordinate system, record the location, and add approved drawing references and installation requirements. The M/W field may be left blank or can reference a part that has not been added yet.</p>
+    <p>Use Edit Connector to correct an existing ID or data. Flag incorrect records for administrator review. In the Removal Workspace, add parts or connectors and choose suggested mating connectors individually. Mixed packages and planning requests use the same operation list.</p>
+  </section>
+  <section class="rm-form-panel rm-guide-section" id="ivt">
+    <h3>IVT SuperViewer setup and locator</h3>
+    <p>Configure IVT on each workstation using the approved local setup. Locate in IVT is a reference-only viewer link; it does not approve coordinate applicability or authorize work.</p>
+    <ol>
+      <li>Open IVT and choose Options.<figure><img src="{% static 'core/ivt-setup/image1.png' %}" style="max-width:100%;height:auto" alt="IVT Options toolbar"></figure></li>
+      <li>Choose Viewer Toolbar/Menu, find HTTP Listener in the left list, select SuperViewer Depot in the right list and move HTTP Listener to the right. Use Save As to save the appropriate authorized toolbar configuration.<figure><img src="{% static 'core/ivt-setup/image2.png' %}" style="max-width:100%;height:auto" alt="Viewer Toolbar Menu with HTTP Listener selection"></figure></li>
+      <li>Open SuperViewer and load the applicable approved model. Activate the HTTP Listener.<figure><img src="{% static 'core/ivt-setup/image3.png' %}" style="max-width:100%;height:auto" alt="SuperViewer menu"></figure><figure><img src="{% static 'core/ivt-setup/image4.png' %}" style="max-width:100%;height:auto" alt="HTTP Listener toolbar icon"></figure></li>
+      <li>From the part or connector detail page, choose Locate in IVT. Return to IVT to view the highlighted point.<figure><img src="{% static 'core/ivt-setup/image5.png' %}" style="max-width:100%;height:auto" alt="Example of highlighted point in IVT"></figure></li>
+    </ol>
+    <p>IVT must run on the mechanic's workstation. Confirm the model, coordinate frame and listener status if the link fails or the point is incorrect. A missing or unknown coordinate frame must be corrected before a part locator link can be generated. Boom conversion remains provisional until validated.</p>
+  </section>
+
   <section class="rm-form-panel rm-guide-section" id="feedback">
     <h3>Corrections and software feedback</h3>
     <ul>
@@ -152,9 +173,15 @@
     </ol>
     <p>Airplane imports save the midpoint of each XYZ axis directly as STA, BL and WL; boom imports apply the existing boom coordinate conversion. Both store three decimal places. Source identity, coordinate system and original bounds stay in internal metadata; ordinary location notes are not filled with raw XML data. Clear relative names are calculated automatically when locations share a reference frame; mixed frames require review. Re-uploading the same export can identify matching locations and repair supported older imports without creating duplicates; conflicts block import to protect existing data. Existing descriptions and installation requirements are preserved. Drawing candidates do not establish drawing applicability.</p>
     <p class="rm-guide-notice">Trust in the export is separate from validating the coordinate transformation. Only enable the host setting <code>RM_BOOM_CONVERSION_VALIDATED</code> after the designated administrator and applicable engineering authority have validated the conversion. The setting is not a QA buyoff or an approval to perform work.</p>
-    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_part_import_xml' %}">Open XML Import</a>{% endif %}
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_part_import_xml' %}">Open XML Import (Parts)</a> <a class="btn btn-secondary" href="{% url 'admin:core_connector_import_xml' %}">Open Connectors XML Import</a>{% endif %}<p>The separate connector importer supports the documented Connector ID and XYZ point or bounds headers; review every new export layout before confirmation. Existing connector location values are replaced. Blank or missing M/W information and existing installation requirements are retained.</p>
   </section>
 
+  <section class="rm-form-panel rm-guide-section" id="hirf">
+    <h3>HIRF reference management</h3>
+    <p>In Admin, open HIRF references and choose Upload / replace HIRF reference. Select the correct coordinate system, confirm the approved drawing, sheet and revision, and upload a searchable PDF. A successful replacement rechecks every connector in that coordinate system. Exact text matches add HIRF if not already recorded. Unmatched or unreadable text does not establish that HIRF is unnecessary.</p>
+    <p>Previous HIRF requirements are kept and flagged for review when the match disappears. Administrators should reconcile flagged references against approved documentation; manually added requirements remain intact. No approved-document applicability or inspection is established by the software alone.</p>
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_hirfreference_upload' %}">Replace HIRF reference</a>{% endif %}
+  </section>
   <section class="rm-form-panel rm-guide-section" id="review">
     <h3>Deletion review and feedback inbox</h3>
     <h4>Review deletion flags</h4>

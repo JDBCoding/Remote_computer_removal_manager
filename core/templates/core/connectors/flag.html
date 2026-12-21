@@ -1,0 +1,11 @@
+{% extends "core/base.html" %}
+{% block content %}
+<section class="rm-form-page"><h1>Flag Connector for Deletion</h1>
+<p>{{ connector.connector_id }} will remain available until an administrator reviews the request.</p>
+<form method="post" class="rm-form-panel">{% csrf_token %}
+{% if error %}<p class="alert alert-danger">{{ error }}</p>{% endif %}
+<label for="reason">Reason</label><textarea id="reason" name="reason" maxlength="2000" required class="form-control"></textarea>
+<button type="submit" class="btn btn-primary mt-3">Submit for Review</button>
+<a href="{% url 'connector_home' %}?connector={{ connector.pk }}" class="btn btn-secondary">Cancel</a>
+</form></section>
+{% endblock %}

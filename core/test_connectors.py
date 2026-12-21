@@ -8,7 +8,7 @@ from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from django.urls import reverse
 
-from .hirf import index_pages, matching_pages, replace_reference, sync_hirf, extract_text
+from .hirf import index_pages, matching_pages, replace_reference, sync_hirf, extract_text, contents_entries
 from .ivt import airplane_point, locator_for_part
 from .models import Connector, Part, RemovalPackage, HIRFReference
 from .parts_xml_import import boom_coordinates, analyze, import_records
@@ -119,12 +119,13 @@ class ConnectorTests(TestCase):
         other = self.create(connector_id="TEST-C011", coordinate_system="boom")
         params = dict(coordinate_system="airplane", drawing="TEST-DWG", sheet="1", revision="A", filename="test.pdf", raw=b"synthetic")
         self.assertEqual(matching_pages("TEST-C01", ["TEST-C011"], index_pages(["TEST-C011"])), [])
-        replace_reference(**params, pages=["TEST-C01"])
+        replace_reference(**params, pages=["1.2.3 TEST-C01 (Example label) ........ 10"])
         c.refresh_from_db(); other.refresh_from_db()
         self.assertEqual(c.hirf_status, "found")
         self.assertEqual(other.hirf_status, "incomplete")
         req = c.requirements.get()
         self.assertTrue(req.automatic)
+        self.assertEqual(req.note, "1.2.3 TEST-C01 (Example label)")
         sync_hirf(c)
         self.assertEqual(c.requirements.count(), 1)
         replace_reference(**{**params, "revision": "B"}, pages=["TEST-C011"])
@@ -133,6 +134,20 @@ class ConnectorTests(TestCase):
         self.assertEqual(c.requirements.get().pk, req.pk)
         sync_hirf(c)
         self.assertEqual(c.hirf_status, "review")
+
+    def test_contents_labels_exact_and_deduplicated(self):
+        pages = [
+            "1.2.3 TEST-C01 (Example\nwrapped label) ....... 10\n"
+            "1.2.4 TEST-C011 (Other) ....... 11\n"
+            "1.2.5 TEST-C02 (M/W TEST-C01) ....... 12\n"
+            "1.2.6 TEST-C01 (Second label) ....... 13",
+            "1.2.3 TEST-C01 (Example wrapped label) ....... 10",
+            "Body mentions TEST-C01 without a contents entry.",
+        ]
+        entries = contents_entries("TEST-C01", pages, matching_pages("TEST-C01", pages, index_pages(pages)))
+        self.assertEqual([e["section"] for e in entries], ["1.2.3", "1.2.6"])
+        self.assertEqual(entries[0]["label"], "TEST-C01 (Example wrapped label)")
+        self.assertEqual(entries[0]["pages"], [1, 2])
 
     def test_flag_and_admin_reference_permissions(self):
         c = self.create()
@@ -212,7 +227,7 @@ class ConnectorTests(TestCase):
         jack = self.create(connector_id="TEST-C01J")
         absent = self.create(connector_id="TEST-ABSENT")
         replace_reference(coordinate_system="boom", drawing="TEST-HIRF", sheet="1",
-                          revision="A", filename="test.pdf", raw=b"synthetic", pages=["TEST-C01"])
+                          revision="A", filename="test.pdf", raw=b"synthetic", pages=["1.2.3 TEST-C01 (Example label) ........ 10"])
         report = analyze_connector(fixture(offset=10), "boom")
         self.assertFalse(report["errors"])
         self.assertEqual(import_connector(report), {"created": 0, "updated": 2})

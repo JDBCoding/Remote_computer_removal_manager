@@ -3,8 +3,8 @@ import math
 import re
 import xml.etree.ElementTree as ET
 from django.db import transaction
-from .models import Connector, HIRFReference
-from .hirf import index_pages, sync_hirf
+from .models import Connector
+from .hirf import reference_indexes, sync_hirf
 from .parts_xml_import import NS, MAX_BYTES, COORDINATE_MODES, coordinates_for_version, _table_rows
 
 ALIASES = {
@@ -118,8 +118,7 @@ def import_records(report):
     if report["errors"] or not report["records"]:
         raise ValueError("Resolve import errors before confirming.")
     counts = {"created": 0, "updated": 0}
-    reference = HIRFReference.objects.defer("pdf_data").filter(pk=report["mode"]).first()
-    index = index_pages(reference.pages) if reference else None
+    references = reference_indexes()
     for record in report["records"]:
         c, created = Connector.objects.get_or_create(connector_id=record["id"], defaults={
             "coordinate_system": record["mode"], "sta": record["coordinates"][0], "bl": record["coordinates"][1], "wl": record["coordinates"][2],
@@ -128,6 +127,6 @@ def import_records(report):
         c.sta, c.bl, c.wl = record["coordinates"]
         c.xml_source_data = record["meta"]
         c.save()
-        sync_hirf(c, reference, index)
+        sync_hirf(c, references=references)
         counts["created" if created else "updated"] += 1
     return counts

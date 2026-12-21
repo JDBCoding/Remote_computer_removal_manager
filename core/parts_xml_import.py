@@ -47,7 +47,11 @@ def normalize(s):
     return " ".join(s.casefold().split())
 
 def clean(s):
-    return s.strip().split()[0].upper() if s.strip() else ""
+    # Exported part-number fields (including drawing hierarchy fields) can
+    # carry trailing numeric occurrence IDs, e.g. TEST-001(27).
+    # Strip them before grouping, length validation or drawing deduplication.
+    token = s.strip().split()[0].upper() if s.strip() else ""
+    return re.sub(r"(?:\([0-9]+\))+$", "", token)
 
 def _table_rows(table):
     rows = []

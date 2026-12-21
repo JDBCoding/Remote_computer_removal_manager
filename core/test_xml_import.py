@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Part, PartInstallation, DrawingReference
-from .parts_xml_import import NS, FIELDS, read_rows, analyze, boom_coordinates, coordinates_for_version, AIRPLANE_VERSION, source_identity, source_note, source_key, source_metadata
+from .parts_xml_import import NS, FIELDS, read_rows, analyze, boom_coordinates, coordinates_for_version, AIRPLANE_VERSION, source_identity, source_note, source_key, source_metadata, clean, preview_locations, import_records
 
 
 def xml_fixture(invalid=False, part_number="TEST-001", description="Synthetic part", bounds=None):
@@ -272,3 +272,91 @@ class BoomConversionTests(TestCase):
         self.assertEqual(boom_coordinates((1652.41655, 0, 136.04685)), ("0.000", "0.000", "0.000"))
         self.assertEqual(boom_coordinates((1662.41655, -12.3456, 141.04685)), ("10.822", "-12.346", "2.808"))
         self.assertEqual(boom_coordinates((1652.41655, 1, 146.04685)), ("2.083", "1.000", "9.781"))
+
+
+class XmlInstanceIdentifierTests(TestCase):
+    def workbook(self, prefix, suffixes=("1", "27", "3")):
+        book = Element(NS + "Workbook")
+        table = SubElement(SubElement(book, NS + "Worksheet"), NS + "Table")
+        order = list(reversed(FIELDS))
+        first = (1, 3, -6, -4, 3, 5)
+        second = (1, 3, 4, 6, 3, 5)
+        rows = [
+            (prefix + "(" + suffixes[0] + ")", "TEST-DWG(1)", "test-dwg(2)", first),
+            (prefix + "(" + suffixes[1] + ")", "TEST-DWG(27)", "EXTRA-DWG", second),
+            (prefix + "(" + suffixes[2] + ")", "EXTRA-DWG(3)", "TEST-DWG", first),
+            (prefix.lower(), "TEST-DWG", "", second),
+        ]
+        for values in [order] + [
+            [dict(zip(FIELDS, [pn, "Synthetic part", dwg, other, "", *map(str, bounds)]))[k]
+             for k in order]
+            for pn, dwg, other, bounds in rows
+        ]:
+            row = SubElement(table, NS + "Row")
+            for value in values:
+                SubElement(SubElement(row, NS + "Cell"), NS + "Data").text = value
+        return tostring(book)
+
+    def test_only_trailing_numeric_occurrence_ids_are_removed(self):
+        for raw, expected in [
+            (" test-001(27) ", "TEST-001"),
+            ("TEST-001(1)(27)", "TEST-001"),
+            ("TEST-001 (27)", "TEST-001"),
+            ("TEST-001(REV-A)", "TEST-001(REV-A)"),
+            ("TEST-001(27)-A", "TEST-001(27)-A"),
+            ("TEST-001-27", "TEST-001-27"),
+            ("(27)", ""),
+        ]:
+            with self.subTest(raw=raw):
+                self.assertEqual(clean(raw), expected)
+
+    def test_suffix_is_removed_before_part_number_length_validation(self):
+        report = analyze(xml_fixture(part_number="X" * 64 + "(27)").read())
+        self.assertEqual(report["errors"], [])
+        self.assertEqual(report["records"][0]["pn"], "X" * 64)
+        invalid = analyze(xml_fixture(part_number="(27)").read())
+        self.assertIn("Missing part number.", invalid["errors"][0])
+
+    def check_grouping(self, mode, prefix):
+        report = analyze(self.workbook(prefix), coordinate_mode=mode)
+        self.assertEqual(report["errors"], [])
+        self.assertEqual((report["parts"], report["locations"], report["duplicates"]), (1, 2, 2))
+        self.assertEqual({r["pn"] for r in report["records"]}, {prefix})
+        self.assertEqual({r["mid"] for r in report["records"]}, {(2., -5., 4.), (2., 5., 4.)})
+        changes, conflicts = preview_locations(report)
+        self.assertEqual(conflicts, [])
+        self.assertEqual(changes["new"], 2)
+        self.assertEqual({r["location_name"] for r in report["records"]}, {"Left", "Right"})
+        self.assertFalse(Part.objects.filter(pk=prefix).exists())
+        self.assertEqual(import_records(report), dict(parts=1, locations=2, repaired=0, unchanged=0, drawings=4))
+        part = Part.objects.get(pk=prefix)
+        locations = {loc.name: loc for loc in part.installations.all()}
+        self.assertEqual(set(locations), {"Left", "Right"})
+        for name, mid in [("Left", (2., -5., 4.)), ("Right", (2., 5., 4.))]:
+            loc = locations[name]
+            expected = boom_coordinates(mid) if mode == "boom" else tuple(f"{v:.3f}" for v in mid)
+            self.assertEqual((loc.sta, loc.bl, loc.wl), expected)
+            self.assertEqual(set(loc.drawing_refs.values_list("dwg", flat=True)), {"TEST-DWG", "EXTRA-DWG"})
+            self.assertEqual(loc.drawing_refs.count(), 2)
+            self.assertEqual(loc.notes, "")
+        part.requirements.create(requirement_type="TORQUE", note="Keep this")
+        # A later export can assign different instance numbers to the same locations.
+        repeat = analyze(self.workbook(prefix, ("11", "15", "8")), coordinate_mode=mode)
+        self.assertEqual(import_records(repeat), dict(parts=0, locations=0, repaired=0, unchanged=2, drawings=0))
+        self.assertEqual(Part.objects.filter(pk=prefix).count(), 1)
+        self.assertEqual(part.installations.count(), 2)
+        self.assertEqual(DrawingReference.objects.filter(installation__part=part).count(), 4)
+        self.assertEqual(part.requirements.get().note, "Keep this")
+
+    def test_airplane_instances_group_and_reimport_without_duplicates(self):
+        self.check_grouping("airplane", "TEST-AIR")
+
+    def test_boom_instances_group_and_reimport_without_duplicates(self):
+        self.check_grouping("boom", "TEST-BOOM")
+
+    def test_existing_incorrect_part_is_not_migrated_or_deleted(self):
+        old = Part.objects.create(part_number="TEST-AIR(1)", description="Existing")
+        old.installations.create(name="DEFAULT", notes="Keep existing")
+        self.check_grouping("airplane", "TEST-AIR")
+        old.refresh_from_db()
+        self.assertEqual(old.installations.get().notes, "Keep existing")

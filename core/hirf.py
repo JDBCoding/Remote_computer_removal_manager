@@ -79,7 +79,35 @@ def contents_entries(identifier, pages, candidates):
     return sorted(entries.values(), key=lambda entry: tuple(map(int, entry["section"].split("."))))
 
 
-def sync_hirf(connector, reference=None, index=None):
+def reference_indexes():
+    return {ref.coordinate_system: (ref, index_pages(ref.pages))
+            for ref in HIRFReference.objects.defer("pdf_data").all()}
+
+
+def cross_reference_matches(identifier, assigned, references):
+    """Report document search results without changing the assigned category."""
+    results = {}
+    for category in (assigned, *[key for key in ("airplane", "boom") if key != assigned]):
+        if category not in references:
+            results[category] = {"state": "unavailable", "entries": []}
+            continue
+        ref, idx = references[category]
+        matches = matching_pages(identifier, ref.pages, idx)
+        entries = contents_entries(identifier, ref.pages, matches)
+        results[category] = {
+            "state": "matched" if entries else ("unresolved" if matches else "no_match"),
+            "drawing": ref.drawing, "sheet": ref.sheet, "revision": ref.revision,
+            "digest": ref.digest, "entries": entries,
+        }
+    return results
+
+
+def sync_hirf(connector, reference=None, index=None, references=None):
+    if references is None:
+        references = reference_indexes()
+    if reference is None and connector.coordinate_system in references:
+        reference, index = references[connector.coordinate_system]
+    results = cross_reference_matches(connector.connector_id, connector.coordinate_system, references)
     if reference is None:
         reference = HIRFReference.objects.defer("pdf_data").filter(pk=connector.coordinate_system).first()
     current = list(connector.requirements.filter(requirement_type="HIRF"))
@@ -106,6 +134,15 @@ def sync_hirf(connector, reference=None, index=None):
             status = "not_confirmed"
     else:
         status = "review" if current and (previous in ("found", "review") or any(r.automatic for r in current)) else "incomplete"
+    evidence["references"] = results
+    opposite = next((result for category, result in results.items()
+                     if category != connector.coordinate_system), {})
+    if opposite.get("state") == "matched":
+        evidence["review_reason"] = ("both_documents" if results[connector.coordinate_system]["state"] == "matched"
+                                     else "classification_mismatch")
+        status = "review"
+    elif status != "review" and any(result["state"] in ("unavailable", "unresolved") for result in results.values()):
+        status = "incomplete"
     Connector.objects.filter(pk=connector.pk).update(hirf_status=status, hirf_evidence=evidence)
     connector.hirf_status, connector.hirf_evidence = status, evidence
     return status
@@ -117,9 +154,9 @@ def replace_reference(*, coordinate_system, drawing, sheet, revision, filename, 
         coordinate_system=coordinate_system,
         defaults={"drawing": drawing, "sheet": sheet, "revision": revision, "filename": filename,
                   "digest": hashlib.sha256(raw).hexdigest(), "pdf_data": raw, "pages": pages})
-    index = index_pages(pages)
+    references = reference_indexes()
     counts = {}
-    for connector in Connector.objects.filter(coordinate_system=coordinate_system).iterator():
-        status = sync_hirf(connector, reference, index)
+    for connector in Connector.objects.all().iterator():
+        status = sync_hirf(connector, references=references)
         counts[status] = counts.get(status, 0) + 1
     return counts

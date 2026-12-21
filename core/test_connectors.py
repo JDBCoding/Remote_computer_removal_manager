@@ -161,12 +161,12 @@ class ConnectorTests(TestCase):
             for values in [
                 ["Solid Id", "Z-coord", "Point Id", "Y-coord", "X-coord"],
                 ["IGNORED>Body", "3", " TEST-C01 ", "2", str(1+offset)],
-                ["IGNORED>Ring", "5", "test-c01", "8", str(7+offset)],
-                ["IGNORED>PartBody", "4", "TEST-C01_T", "3", str(2+offset)],
+                ["IGNORED>Ring", "5", "test-c01.1", "8", str(7+offset)],
+                ["IGNORED>PartBody", "4", "TEST-C01_T.1", "3", str(2+offset)],
                 ["IGNORED>Boot", "4", "TEST-C01_v ", "3", str(2+offset)],
                 ["IGNORED>Boot", "4", "TEST-C01_V", "3", str(2+offset)],
                 ["IGNORED>Jack", "1", "TEST-C01J", "1", "broken"],
-                ["IGNORED>Jack", "1", "TEST-C01JK_T", "1", "1"],
+                ["IGNORED>Jack", "1", "TEST-C01JK_T.2", "1", "1"],
                 ["IGNORED>Jack", "1", "TEST-C01JK_V", "1", "1"],
                 ["IGNORED>Plug", "1", "TEST-C01P", "1", "broken" if invalid else "1"],
                 ["", "", "", "", ""],
@@ -186,6 +186,9 @@ class ConnectorTests(TestCase):
         self.assertTrue(preview.context["token"])
         report = preview.context["report"]
         self.assertEqual(report["source_rows"], 9)
+        self.assertEqual(len(report["records"]), 2)
+        self.assertEqual(next(r for r in report["records"] if r["id"] == "TEST-C01")["component_rows"], 5)
+        self.assertContains(preview, "4.000 / 5.000 / 4.000")
         self.assertEqual(report["excluded_ids"], ["TEST-C01J", "TEST-C01JK"])
         self.assertEqual(report["excluded_rows"], 3)
         self.assertContains(preview, "Excluded jack IDs: 2 (3 source rows)")

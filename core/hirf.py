@@ -154,9 +154,22 @@ def replace_reference(*, coordinate_system, drawing, sheet, revision, filename, 
         coordinate_system=coordinate_system,
         defaults={"drawing": drawing, "sheet": sheet, "revision": revision, "filename": filename,
                   "digest": hashlib.sha256(raw).hexdigest(), "pdf_data": raw, "pages": pages})
+    return refresh_connector_requirements()
+
+
+def refresh_connector_requirements():
     references = reference_indexes()
     counts = {}
     for connector in Connector.objects.all().iterator():
         status = sync_hirf(connector, references=references)
         counts[status] = counts.get(status, 0) + 1
     return counts
+
+
+@transaction.atomic
+def refresh_saved_references():
+    """Re-extract the stored PDFs and update all automatic lookup notes."""
+    for reference in HIRFReference.objects.select_for_update().all():
+        reference.pages = extract_text(bytes(reference.pdf_data))
+        reference.save(update_fields=["pages"])
+    return refresh_connector_requirements()

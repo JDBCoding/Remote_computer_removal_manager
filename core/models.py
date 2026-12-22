@@ -107,6 +107,10 @@ class PartInstallation(models.Model):
        constraints = [models.UniqueConstraint(fields=["part", "xml_source_id"], name="unique_part_xml_source_id")]
 
    @property
+   def xml_imported(self):
+       return bool(self.xml_source_id or self.xml_source_data)
+
+   @property
    def xml_location_status(self):
        """Trust applies to source data, not a manually edited coordinate or buyoff."""
        if not self.xml_source_data.get("source_verified"):
@@ -285,6 +289,10 @@ class Connector(models.Model):
         ordering = ["connector_id"]
 
     @property
+    def xml_imported(self):
+        return bool(self.xml_source_data)
+
+    @property
     def description(self):
         return f"{self.connector_id} CONNECTOR"
 
@@ -346,3 +354,4 @@ class HIRFReference(models.Model):
 
     def __str__(self):
         return f"{self.get_coordinate_system_display()} HIRF — {self.drawing} SHT {self.sheet} REV {self.revision}"
+

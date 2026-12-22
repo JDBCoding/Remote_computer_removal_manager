@@ -6,9 +6,10 @@ from .models import DataCollectTemplate
 def render_installation_worksheet(request, log, rows):
     # Existing requirement labels are shared by parts and connectors. Use only
     # administrator-enabled formats, with no guessed collection fields.
+    excluded = {"RETEST", "GENERAL NOTES", "OTHER"}
     formats = {
         template.get_requirement_type_display(): template
-        for template in DataCollectTemplate.objects.filter(active=True)
+        for template in DataCollectTemplate.objects.all()
     }
     worksheet_rows = []
     missing = set()
@@ -17,14 +18,25 @@ def render_installation_worksheet(request, log, rows):
         requirements = []
         for requirement in row["requirements"]:
             template = formats.get(requirement["type"])
-            if template is None:
+            active = template is not None and template.active
+            omitted = not active and requirement["type"] in excluded
+            if not active and not omitted:
                 missing.add(requirement["type"])
+            hirf = requirement["type"] == "HIRF"
+            evidence = row.get("hirf_evidence") or {}
+            verified = hirf and requirement.get("automatic") and row.get("hirf_status") == "found" and not evidence.get("review_reason") and bool(evidence.get("entries"))
+            sections = evidence.get("entries", []) if verified else []
             requirements.append({
                 **requirement,
-                "configured": template is not None,
+                "configured": active,
+                "omitted": omitted,
+                "hirf": hirf,
+                "hirf_sections": sections,
+                "hirf_reference": evidence if verified else {},
+                "hirf_review": hirf and not verified,
                 "format_reference": template.format_reference if template else "",
-                "labels": template.labels if template else [],
-                "note_only": template.note_only if template else False,
+                "labels": template.labels if active else [],
+                "note_only": template.note_only if active else False,
             })
         if not requirements:
             no_requirements += 1

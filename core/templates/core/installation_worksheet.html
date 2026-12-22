@@ -21,7 +21,17 @@ p { margin: 5px 0; }
 .write-line { display: inline-block; border-bottom: 1px solid #657483; min-width: 110px; min-height: 18px; vertical-align: bottom; }
 .notice { font-size: 11px; border: 1px solid #788795; border-left: 4px solid #475569; padding: 7px 9px; margin: 8px 0; }
 .warning { font-weight: bold; }
-.operation { margin: 18px 0; break-inside: avoid; page-break-inside: avoid; }
+.operation { margin: 18px 0; }
+.operation-head { break-inside: avoid; }
+.collect-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px 16px; }
+.collect-grid .collect-field { display: block; margin: 0; }
+.collect-label { font-size: 11px; font-weight: bold; }
+.collect-grid .collect-blank { height: 22px; }
+.hirf-group { break-inside: avoid; margin: 7px 0; }
+.hirf-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 10px; }
+.hirf-table th, .hirf-table td { border: 1px solid #88939d; padding: 4px; text-align: left; }
+.hirf-table td { height: 30px; }
+.requirement h3 { border-bottom: 1px solid #9eabb8; padding-bottom: 3px; }
 .operation-head { border-top: 2px solid #244763; border-bottom: 1px solid #9eabb8; padding: 7px 0; break-after: avoid; page-break-after: avoid; }
 .operation-head p { margin: 3px 0; }
 .operation-number { text-transform: uppercase; color: #244763; }
@@ -29,6 +39,8 @@ p { margin: 5px 0; }
 .references span { display: block; }
 .references strong { font-size: 10px; color: #485765; }
 .requirement { border-bottom: 1px solid #c5ced5; padding: 8px 0; break-inside: avoid; page-break-inside: avoid; }
+.requirement.hirf { break-inside: auto; page-break-inside: auto; }
+.requirement h3, .requirement-note { break-after: avoid; }
 .requirement h3 { color: #244763; }
 .requirement-note { white-space: pre-wrap; font-size: 12px; }
 .format-source { font-size: 10px; color: #485765; }
@@ -88,15 +100,27 @@ p { margin: 5px 0; }
 <div class="notice">{% if row.flagged %}Pending deletion review — verify this reference before use. {% endif %}{% if row.xml_reference %}XML-derived reference: verify location and drawing candidates against approved engineering data.{% endif %}</div>
 {% endif %}
 {% for requirement in row.requirements %}
-<section class="requirement">
+<section class="requirement{% if requirement.hirf %} hirf{% endif %}">
 <h3>{{ requirement.type }} <span class="operation-log">· OP {{ row.op }}</span></h3>
 <p class="requirement-note">{{ requirement.note|default:"No requirement note recorded — verify approved documentation." }}</p>
 {% if requirement.configured %}
-<p class="format-source">Format reference: {{ requirement.format_reference }}</p>
-{% for label in requirement.labels %}
-<div class="collect-field"><span class="collect-label">{{ label }}</span><span class="collect-blank"></span></div>
+{% if requirement.hirf and not requirement.note_only %}
+{% if requirement.hirf_review %}<p class="warning empty-note">HIRF reference requires review. Confirm drawing and test sections against approved sources before use.</p>{% endif %}
+{% if requirement.hirf_reference %}
+<p class="empty-note"><strong>Reference candidate:</strong> {{ requirement.hirf_reference.drawing }} · Sheet {{ requirement.hirf_reference.sheet }} · Rev {{ requirement.hirf_reference.revision }}</p>
+{% endif %}
+{% for entry in requirement.hirf_sections %}
+<div class="hirf-group"><p class="empty-note"><strong>Test section:</strong> {{ entry.section }} · {{ entry.label }}</p>
+<div class="collect-grid">{% for label in requirement.labels %}<div class="collect-field"><span class="collect-label">{{ label }}</span><span class="collect-blank"></span></div>{% endfor %}</div></div>
+{% empty %}
+<div class="collect-grid"><div class="collect-field"><span class="collect-label">TEST DRAWING / SHEET</span><span class="collect-blank"></span></div><div class="collect-field"><span class="collect-label">TEST SECTION</span><span class="collect-blank"></span></div>
+{% for label in requirement.labels %}<div class="collect-field"><span class="collect-label">{{ label }}</span><span class="collect-blank"></span></div>{% endfor %}</div>
 {% endfor %}
+{% else %}
+<div class="collect-grid">{% for label in requirement.labels %}<div class="collect-field"><span class="collect-label">{{ label }}</span><span class="collect-blank"></span></div>{% endfor %}</div>
+{% endif %}
 {% if requirement.note_only %}<p class="empty-note">Note-only format — confirm applicability in MESCI.</p>{% endif %}
+{% elif requirement.omitted %}
 {% else %}
 <p class="warning empty-note">Data collect format not configured. Review the applicable MESCI data collect; no fields have been assumed.</p>
 {% endif %}

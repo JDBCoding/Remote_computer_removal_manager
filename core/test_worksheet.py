@@ -9,6 +9,7 @@ from .removal_refs import connector_token
 
 class InstallationWorksheetTests(TestCase):
     def setUp(self):
+        DataCollectTemplate.objects.all().delete()
         part = Part.objects.create(part_number="DEMO-PART", description="Synthetic part")
         self.part = part
         self.left = part.installations.create(name="LEFT", sta="1", bl="-2", wl="3")
@@ -72,6 +73,33 @@ class InstallationWorksheetTests(TestCase):
         self.assertNotContains(res, "Unreviewed field")
         self.assertContains(res, "Data collect format not configured")
         self.assertEqual(res.context["missing_formats"], ["BOND", "SEAL"])
+
+    def test_excluded_types_keep_notes_without_missing_warning(self):
+        self.part.requirements.all().delete()
+        self.connector.requirements.all().delete()
+        self.part.requirements.create(requirement_type="RETEST", note="Retest reference note")
+        DataCollectTemplate.objects.create(requirement_type="RETEST", active=False, field_labels="Test drawing")
+        response = self.preview()
+        self.assertContains(response, "Retest reference note", count=2)
+        self.assertNotContains(response, "Test drawing")
+        self.assertEqual(response.context["missing_formats"], [])
+        DataCollectTemplate.objects.filter(requirement_type="RETEST").update(active=True, format_reference="Synthetic")
+        self.assertContains(self.preview(), "Test drawing", count=2)
+
+    def test_hirf_reference_only_for_resolved_automatic_match(self):
+        self.connector.requirements.create(requirement_type="HIRF", note="Synthetic HIRF", automatic=True)
+        DataCollectTemplate.objects.create(requirement_type="HIRF", active=True, format_reference="Synthetic", field_labels="PASS/FAIL")
+        self.connector.hirf_status = "found"
+        self.connector.hirf_evidence = {"drawing": "TEST-REFERENCE", "sheet": "1", "revision": "A", "entries": [{"section": "1.2.3", "label": "Synthetic heading"}]}
+        self.connector.save(update_fields=["hirf_status", "hirf_evidence"])
+        response = self.preview()
+        self.assertContains(response, "TEST-REFERENCE")
+        self.assertContains(response, "1.2.3")
+        self.connector.hirf_status = "review"
+        self.connector.save(update_fields=["hirf_status"])
+        response = self.preview()
+        self.assertNotContains(response, "TEST-REFERENCE")
+        self.assertContains(response, "HIRF reference requires review")
 
     def test_no_requirements_is_not_a_complete_worksheet(self):
         self.part.requirements.all().delete()

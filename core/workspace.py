@@ -68,7 +68,8 @@ def workspace(request, package_id=None):
                          "op": op, "location": "Connector location", "location_id": location_id,
                          "kind": "connector", "coordinate_system": connector.get_coordinate_system_display(), "flagged": bool(connector.deletion_flagged_at),
                          "xml_reference": bool(connector.xml_source_data), "fields": fields,
-                         "requirements": [{"type": r.get_requirement_type_display(), "note": r.note}
+                         "hirf_status": connector.hirf_status, "hirf_evidence": connector.hirf_evidence,
+                         "requirements": [{"type": r.get_requirement_type_display(), "note": r.note, "automatic": r.automatic}
                                           for r in connector.requirements.all()]})
             continue
         part = lookup.get(number)

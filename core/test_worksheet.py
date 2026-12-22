@@ -63,7 +63,14 @@ class InstallationWorksheetTests(TestCase):
         self.assertEqual(response.context["missing_formats"], ["SEAL"])
         self.assertContains(response, "Incomplete worksheet.")
         self.assertContains(response, "Print / Save as PDF")
-        self.assertContains(response, "DEMO-DRAWING", count=2)
+        self.assertNotContains(response, "DEMO-DRAWING")
+        self.assertNotContains(response, "Drawing authority")
+        self.assertNotContains(response, "Butt Line (BL)")
+        self.assertNotContains(response, "<strong>Operations:</strong>")
+        self.assertNotContains(response, "Removal log: TEST-123")
+        self.assertContains(response, "Reference only")
+        self.assertContains(response, ">LEFT</p>")
+        self.assertContains(response, ">RIGHT</p>")
 
     def test_drafts_do_not_invent_or_display_fields(self):
         DataCollectTemplate.objects.create(

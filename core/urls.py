@@ -4,6 +4,7 @@ from . import views, updates, feedback, packages, workspace, connectors
 
 urlpatterns = [
     path("connectors/", connectors.connector_home, name="connector_home"),
+    path("connectors/hirf-preview/", connectors.connector_hirf_preview, name="connector_hirf_preview"),
     path("connectors/add/", connectors.connector_edit, name="connector_add"),
     path("connectors/<uuid:pk>/edit/", connectors.connector_edit, name="connector_edit"),
     path("connectors/<uuid:pk>/flag/", connectors.connector_flag, name="connector_flag"),
@@ -30,4 +31,5 @@ urlpatterns = [
    
     
 ]
+
 

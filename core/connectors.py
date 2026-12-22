@@ -59,7 +59,8 @@ def connector_hirf_preview(request):
 def connector_edit(request, pk=None):
     connector = get_object_or_404(Connector, pk=pk) if pk is not None else Connector()
     data = request.POST if request.method == "POST" else None
-    form = ConnectorForm(data, instance=connector)
+    form = ConnectorForm(data, instance=connector,
+                         allow_imported_location_edit=request.user.is_active and request.user.is_superuser)
     drawings = ConnectorDrawingFormSet(data, instance=connector, prefix="drawings")
     requirements = ConnectorRequirementFormSet(data, instance=connector, prefix="requirements",
                                                queryset=connector.requirements.filter(automatic=False))
@@ -94,4 +95,5 @@ def connector_flag(request, pk):
             return redirect(connector_url(connector))
         error = "Enter a reason of up to 2000 characters."
     return render(request, "core/connectors/flag.html", {"connector": connector, "error": error})
+
 

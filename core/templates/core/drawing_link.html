@@ -1,0 +1,6 @@
+{% if drawing_number %}
+<a href="https://wsso-support.web.boeing.com:2016/redirect.html?URL=https://redars.web.boeing.com/redars/services/DisplayPSEDocUnitList?documentNumber={{ drawing_number|urlencode }}"
+                              target="_blank" rel="noopener noreferrer" class="link-tag rm-drawing-link">
+                              {{ drawing_number }}
+                           </a>
+{% else %}N/A{% endif %}

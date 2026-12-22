@@ -137,14 +137,7 @@
                      <div class="spec-grid mb-2">
                         <div>Drawing</div>
                         <div>
-                           {% if ref.dwg %}
-                           <a href="https://wsso-support.web.boeing.com:2016/redirect.html?URL=https://redars.web.boeing.com/redars/services/DisplayPSEDocUnitList?documentNumber={{ ref.dwg|urlencode }}"
-                              target="_blank" rel="noopener noreferrer" class="link-tag">
-                              {{ ref.dwg }}
-                           </a>
-                           {% else %}
-                           N/A
-                           {% endif %}
+                           {% include "core/drawing_link.html" with drawing_number=ref.dwg only %}
                         </div>
                         <div>Sheet</div>
                         <div>{{ ref.sht }}</div>

@@ -9,3 +9,6 @@ body input[autocomplete="username"], body input[name="username"],
 body input[type="file"], body .rm-preserve-case, body .rm-preserve-case * {
   text-transform: none !important;
 }
+
+/* Drawing references must remain visibly clickable. */
+a.rm-drawing-link { text-decoration: underline !important; text-underline-offset: 2px; }

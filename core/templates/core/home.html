@@ -97,7 +97,7 @@
                   <a href="{% url 'package_create' %}?part={{ selected_part.pk|urlencode }}" class="btn btn-secondary btn-sm">New Package with This Part</a>
                </div>
                {% for package in related_packages %}
-               <a class="rm-package-related-link" href="{% url 'package_detail' package.pk %}">{{ package.name }} <span aria-hidden="true">›</span></a>
+               <a class="rm-package-related-link" href="{% url 'package_detail' package.pk %}" target="_blank" rel="noopener noreferrer">{{ package.name }} <span aria-hidden="true">›</span></a>
                {% empty %}
                <p class="text-muted">No packages include this part yet.</p>
                {% endfor %}
@@ -118,6 +118,7 @@
                   {% endwith %}
                   {% if installation.name_needs_review and installation.relative_name != "DEFAULT" %}<p class="text-muted">Relative location needs review.</p>{% endif %}
                   <div class="spec-grid">
+                     <div>Coordinate System</div><div>{% if installation.coordinate_system == "boom" or installation.coordinate_system == "airplane" %}{{ installation.get_coordinate_system_display|upper }}{% else %}NOT SPECIFIED{% endif %}</div>
                      <div>STA</div>
                      <div>{{ installation.sta|default:"—" }}</div>
                      <div>BL</div>
@@ -128,7 +129,7 @@
                      <div>{{ installation.notes|default:"—" }}</div>
                   </div>
                   {% if installation.ivt_url %}
-                  <div class="rm-action-row mt-3"><a href="{{ installation.ivt_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Locate in IVT</a><a href="{% url 'how_to_use' %}#ivt">How to set up IVT</a></div>
+                  <div class="rm-action-row mt-3"><a href="{{ installation.ivt_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary">Locate in IVT</a><a href="{% url 'how_to_use' %}#ivt" target="_blank" rel="noopener noreferrer">How to set up IVT</a></div>
                   {% else %}<p class="text-muted">IVT link unavailable. Confirm the coordinate system and location values.</p>{% endif %}
                   <div class="mt-3">
                      <h4 class="rm-drawing-heading">Reference drawings</h4>

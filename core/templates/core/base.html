@@ -25,7 +25,7 @@
           <a href="{% url 'admin:index' %}">Admin</a>
         </div>
         <div class="rm-nav-group rm-nav-support" role="group" aria-label="Support">
-          <a href="{% url 'how_to_use' %}" {% if request.resolver_match.url_name == "how_to_use" %}aria-current="page"{% endif %}>Help</a>
+          <a href="{% url 'how_to_use' %}" target="_blank" rel="noopener noreferrer" {% if request.resolver_match.url_name == "how_to_use" %}aria-current="page"{% endif %}>Help</a>
           <a href="{% url 'contact' %}" {% if request.resolver_match.url_name == "contact" %}aria-current="page"{% endif %}>Contact Me</a>
         </div>
       </div>

@@ -25,7 +25,7 @@
       {% for part in parts %}
       <article class="rm-package-member">
         <div>
-          <a class="rm-package-number" href="{% url 'home' %}?part_number={{ part.pk|urlencode }}">{{ part.part_number }}</a>
+          <a class="rm-package-number" href="{% url 'home' %}?part_number={{ part.pk|urlencode }}" target="_blank" rel="noopener noreferrer">{{ part.part_number }}</a>
           <p>{{ part.description }}</p>
           {% if part.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review — verify reference</span>{% endif %}
         </div>
@@ -34,14 +34,14 @@
           <span>{% if location.name and location.name != "DEFAULT" %}{{ location.name }} · {% endif %}{% if location.sta %}STA {{ location.sta }} {% endif %}{% if location.bl %}BL {{ location.bl }} {% endif %}{% if location.wl %}WL {{ location.wl }}{% endif %}{% if not location.sta and not location.bl and not location.wl %}Location details not recorded{% endif %}</span>
           {% empty %}<span>No installation locations recorded</span>{% endfor %}
         </div>
-        <a class="btn btn-secondary btn-sm" href="{% url 'home' %}?part_number={{ part.pk|urlencode }}">View Part</a>
+        <a class="btn btn-secondary btn-sm" href="{% url 'home' %}?part_number={{ part.pk|urlencode }}" target="_blank" rel="noopener noreferrer">View Part</a>
       </article>
       {% endfor %}
       {% for connector in connectors %}
       <article class="rm-package-member">
-        <div><a class="rm-package-number" href="{% url 'connector_home' %}?connector={{ connector.pk }}">{{ connector.connector_id }}</a><p>{{ connector.mesci_description }}</p>{% if connector.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review — verify reference</span>{% endif %}</div>
+        <div><a class="rm-package-number" href="{% url 'connector_home' %}?connector={{ connector.pk }}" target="_blank" rel="noopener noreferrer">{{ connector.connector_id }}</a><p>{{ connector.mesci_description }}</p>{% if connector.deletion_flagged_at %}<span class="rm-package-review">Pending deletion review — verify reference</span>{% endif %}</div>
         <div class="rm-package-member-locations"><span>STA {{ connector.sta }} / BL {{ connector.bl }} / WL {{ connector.wl }}</span></div>
-        <a class="btn btn-secondary btn-sm" href="{% url 'connector_home' %}?connector={{ connector.pk }}">View Connector</a>
+        <a class="btn btn-secondary btn-sm" href="{% url 'connector_home' %}?connector={{ connector.pk }}" target="_blank" rel="noopener noreferrer">View Connector</a>
       </article>
       {% endfor %}
       {% if not parts and not connectors %}<p>No references are associated with this package.</p>{% endif %}

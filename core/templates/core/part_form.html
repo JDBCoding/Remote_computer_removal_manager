@@ -53,9 +53,8 @@
 
         {% endif %}
 </div>
+{% if action == "Create" %}
 <p class="text-muted"><strong>IVT Locator:</strong> Use accurate STA, BL and WL coordinates to 2–3 decimal places for best results.</p>
-
-      {% if action == "Create" %}
 <input type="hidden" name="location_count" id="location_count" value="1">
 <div id="create-location-container" class="rm-requirements-formset">
 <div class="rm-requirement-editor create-location-card" data-location-index="0">
@@ -138,6 +137,13 @@
 <div class="rm-requirement-editor">
 
               {{ form.id }}
+              {% if form.coordinates_locked %}
+              <p class="alert alert-info"><strong>Location locked:</strong> Coordinates were established through XML import and can only be corrected by an administrator.</p>
+              {% elif form.instance.xml_imported %}
+              <p class="text-muted">XML-imported location — administrator correction permitted.</p>
+              {% else %}
+              <p class="text-muted"><strong>IVT Locator:</strong> Use accurate STA, BL and WL coordinates to 2–3 decimal places for best results.</p>
+              {% endif %}
 
               {% if form.errors %}
 <div class="alert alert-danger mt-2">
@@ -233,7 +239,7 @@
 {% endfor %}
 </div>
 
-              {% if form.DELETE and action != "Create" %}
+              {% if form.DELETE and action != "Create" and not form.coordinates_locked %}
 <div class="delete-row">
 <label class="form-check-label" for="{{ form.DELETE.id_for_label }}">
 
@@ -694,3 +700,4 @@ field.id = field.id.replace(
 
 {% endblock %}
  
+

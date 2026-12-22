@@ -229,7 +229,10 @@ def edit_part(request, pk):
     data = request.POST if request.method == "POST" else None
     part_form = PartEditForm(data, instance=part)
     formsset = InstallationRequirementFormSet(data, instance=part, prefix="form")
-    installation_formset = PartInstallationFormSet(data, instance=part, prefix="install")
+    installation_formset = PartInstallationFormSet(
+        data, instance=part, prefix="install",
+        form_kwargs={"allow_imported_location_edit": request.user.is_active and request.user.is_superuser},
+    )
     drawing_formsets = [
         (form.instance.pk, DrawingReferenceFormSet(
             data, instance=form.instance, prefix=f"dwg-{form.prefix}"
@@ -533,3 +536,4 @@ def generate_planning_message(request):
         return render(
             request, "core/planning_message_result.html", {"message": message}
         )
+

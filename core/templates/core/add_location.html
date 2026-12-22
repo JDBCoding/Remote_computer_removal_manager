@@ -7,6 +7,7 @@
 <form method="post" class="rm-part-form">
 {% csrf_token %}
 <section class="rm-form-panel">
+<p class="text-muted"><strong>IVT Locator:</strong> Use accurate STA, BL and WL coordinates to 2–3 decimal places for best results.</p>
 {{ form.as_p }}
 </section>
 <section class="rm-form-panel">
@@ -35,3 +36,4 @@ document.getElementById("add-drawing").addEventListener("click", function () {
 });
 </script>
 {% endblock %}
+

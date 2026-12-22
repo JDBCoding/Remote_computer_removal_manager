@@ -84,6 +84,36 @@ class ConnectorTests(TestCase):
         self.assertContains(edit, "Second requirement")
         self.assertContains(edit, 'id="id_drawings-0-DELETE"')
 
+    def test_other_requirement_add_edit_and_planning(self):
+        url = reverse("connector_add")
+        self.assertContains(self.client.get(url), '<option value="OTHER">OTHER</option>', html=True)
+        data = self.data()
+        data.update({"requirements-0-requirement_type": "OTHER",
+                     "requirements-0-note": "synthetic other note"})
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        connector = Connector.objects.get()
+        req = connector.requirements.get()
+        self.assertEqual(req.requirement_type, "OTHER")
+        self.assertEqual(req.note, "SYNTHETIC OTHER NOTE")
+        detail = self.client.get(reverse("connector_home"), {"connector": connector.pk})
+        self.assertContains(detail, "SYNTHETIC OTHER NOTE")
+        edit_url = reverse("connector_edit", args=[connector.pk])
+        self.assertContains(self.client.get(edit_url), '<option value="OTHER" selected>OTHER</option>', html=True)
+        data.update({"drawings-INITIAL_FORMS": "1",
+                     "drawings-0-id": str(connector.drawing_refs.get().pk),
+                     "requirements-INITIAL_FORMS": "1", "requirements-0-id": str(req.pk),
+                     "requirements-0-note": "updated other note"})
+        self.assertEqual(self.client.post(edit_url, data).status_code, 302)
+        req.refresh_from_db()
+        self.assertEqual(req.note, "UPDATED OTHER NOTE")
+        response = self.client.post(reverse("planning_request_create"), {
+            "parts": [connector_token(connector)], "operations": ["10"],
+            "locations": [str(connector.pk)], "job_number": "TEST", "workspace": "1",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("OTHER", response.context["planning_message"])
+        self.assertIn("UPDATED OTHER NOTE", response.context["planning_message"])
+
     def test_mixed_workflow_and_suggestions(self):
         c = self.create()
         c.requirements.create(requirement_type="TORQUE", note="Synthetic")

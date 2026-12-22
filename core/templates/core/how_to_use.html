@@ -77,7 +77,7 @@
     <ol>
       <li>Open <a href="{% url 'connector_home' %}">Connectors</a> from the Parts / Connectors toggle. Search by connector ID, drawing number or M/W part number; select the connector to view its saved record.</li>
       <li>If no matching ID exists, select <strong>Add Connector</strong>. Enter the connector ID and optional M/W part number. The HIRF reference lookup starts when you leave the Connector ID field.</li>
-      <li>Choose the correct coordinate system, record accurate STA, BL and WL, and add applicable drawing references, BOND and TORQUE requirements. The M/W part number may be blank or reference a part not yet in the library.</li>
+      <li>Choose the correct coordinate system, record accurate STA, BL and WL, and add applicable drawing references, BOND, TORQUE and OTHER requirements. The M/W part number may be blank or reference a part not yet in the library.</li>
       <li>Save the connector. Its details page displays the location, applicable drawing references and requirements. Use <strong>Locate in IVT</strong> to visually check the saved location. If the mating part exists, the M/W part number links to its record.</li>
       <li>Use <strong>Edit Connector</strong> to correct shared data. Coordinates established by XML import are locked for mechanics; contact an administrator if they need correction. Use Flag for Deletion only when a record should be removed.</li>
     </ol>
@@ -115,7 +115,7 @@
     <p>Installation requirements tell Planning what data collects or data blocks may be needed to reinstall a removed part. They belong to the part or connector record, rather than a specific removal operation.</p>
     <ol>
       <li>Select the part and open <strong>Requirements</strong>, or use the requirements section of <strong>Edit Part</strong>.</li>
-      <li>For parts, add each applicable type separately: TORQUE, SEAL, BOND, HIRF, FINISH, RETEST, DCMA, OTHER or GENERAL NOTES. Use GENERAL NOTES when no specific category fits. For connectors, add BOND or TORQUE as needed; HIRF is populated from the reference lookup.</li>
+      <li>For parts, add each applicable type separately: TORQUE, SEAL, BOND, HIRF, FINISH, RETEST, DCMA, OTHER or GENERAL NOTES. Use GENERAL NOTES when no specific category fits. For connectors, add BOND, TORQUE or OTHER as needed; HIRF is populated from the reference lookup.</li>
       <li><strong>Copy flag notes exactly as written on the applicable PL drawing.</strong> Place the flag note in the Note field. Edit or remove incorrect manual requirements and save your changes.</li>
       <li>When the approved BAC link format is configured, recognized references such as <code>BAC1234</code> and <code>BAC1234-12</code> become clickable in saved requirement displays. More than one reference can be linked in the same note; the note itself remains unchanged. Until configured, the BAC text is displayed normally.</li>
       <li>Review applicability for the actual job. The planning message includes these requirement types and notes for each selected operation.</li>
@@ -207,7 +207,7 @@
     <ol>
       <li>Open <strong>Admin &gt; Connectors &gt; Import XML</strong>. Choose the correct coordinate system and upload the original connector point export.</li>
       <li>Select <strong>Upload and preview</strong>. Check the grouped connector IDs, component counts, excluded IDs, saved coordinates and original points. Resolve errors before confirming.</li>
-      <li>Confirm the import only after reviewing the preview. Matching connector records will have their coordinates updated and HIRF checked again; manual M/W, drawings, notes and BOND/TORQUE requirements are preserved. Records absent from the export are not deleted.</li>
+      <li>Confirm the import only after reviewing the preview. Matching connector records will have their coordinates updated and HIRF checked again; manual M/W, drawings, notes and BOND/TORQUE/OTHER requirements are preserved. Records absent from the export are not deleted.</li>
       <li>Check representative records in the connector catalogue, including their HIRF results and IVT links.</li>
     </ol>
     <p>The connector importer groups points by normalized Point Id, removing recognized component and numeric instance suffixes. It excludes J and JK IDs as shown in the preview and ignores Solid Id. The imported coordinate source is retained for the location reference.</p>

@@ -422,7 +422,7 @@ class ConnectorDrawing(UppercaseManufacturingMixin, models.Model):
 class ConnectorRequirement(UppercaseManufacturingMixin, models.Model):
     uppercase_fields = ("note",)
     connector = models.ForeignKey(Connector, on_delete=models.CASCADE, related_name="requirements")
-    requirement_type = models.CharField(max_length=10, choices=[("BOND", "BOND"), ("TORQUE", "TORQUE"), ("HIRF", "HIRF")])
+    requirement_type = models.CharField(max_length=10, choices=[("BOND", "BOND"), ("TORQUE", "TORQUE"), ("HIRF", "HIRF"), ("OTHER", "OTHER")])
     note = models.TextField(blank=True)
     automatic = models.BooleanField(default=False, editable=False)
 

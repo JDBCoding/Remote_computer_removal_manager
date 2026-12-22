@@ -1,30 +1,84 @@
 {% extends "core/base.html" %}
+{% load widget_tweaks %}
 {% block content %}
 <section class="rm-form-page">
-  <h1>{% if editing %}Edit{% else %}Add{% endif %} Connector</h1>
   <form method="post" class="rm-part-form">
     {% csrf_token %}
-    <section class="rm-form-panel">{{ form.as_p }}
-      <div id="hirf-preview" class="alert alert-secondary" role="status" aria-live="polite" data-url="{% url 'connector_hirf_preview' %}">
-        <strong>HIRF reference lookup</strong>
-        <div class="text-muted">Both HIRF references are checked automatically when you leave the Connector ID field. The result is checked again on save.</div>
-        <div id="hirf-preview-result">Enter the connector ID to check both references.</div>
-        <noscript>The reference check will run when you save.</noscript>
+    {% if form.errors %}<div class="alert alert-danger" role="alert">{{ form.errors }}</div>{% endif %}
+    <section class="rm-form-panel">
+      <div class="rm-panel-title">{% if editing %}Edit{% else %}Add{% endif %} Connector</div>
+      <div class="rm-form-grid rm-form-grid-2">
+        <div class="rm-field">
+          <label for="{{ form.connector_id.id_for_label }}">Connector ID</label>
+          {{ form.connector_id|add_class:"form-control" }}
+        </div>
+        <div class="rm-field">
+          <label for="{{ form.mating_part_number.id_for_label }}">M/W Part Number</label>
+          {{ form.mating_part_number|add_class:"form-control" }}
+        </div>
+        <div id="hirf-preview" class="alert alert-info rm-field-full" role="status" aria-live="polite" data-url="{% url 'connector_hirf_preview' %}">
+          <strong>HIRF reference lookup</strong>
+          <div class="text-muted">Both HIRF references are checked automatically when you leave the Connector ID field. The result is checked again on save.</div>
+          <div id="hirf-preview-result">Enter the connector ID to check both references.</div>
+          <noscript>The reference check will run when you save.</noscript>
+        </div>
+        <div class="rm-field rm-field-full">
+          <label for="{{ form.notes.id_for_label }}">Notes</label>
+          {{ form.notes|add_class:"form-control" }}
+        </div>
       </div>
     </section>
     <section class="rm-form-panel">
-      <h2>Drawing References</h2>{{ drawings.management_form }}{{ drawings.non_form_errors }}
-      <div id="drawings-rows">{% for item in drawings %}<div class="rm-requirement-editor">{{ item.as_p }}</div>{% endfor %}</div>
-      <template id="drawings-empty"><div class="rm-requirement-editor">{{ drawings.empty_form.as_p }}</div></template>
-      <button type="button" data-add="drawings" class="btn btn-secondary">+ Add Drawing Reference</button>
+      <div class="rm-panel-title">Install Location</div>
+      <div class="rm-requirement-editor">
+        <div class="rm-form-grid rm-form-grid-2">
+          <div class="rm-field">
+            <label for="{{ form.coordinate_system.id_for_label }}">Coordinate system</label>
+            {{ form.coordinate_system|add_class:"form-select" }}
+          </div>
+          <div class="rm-field">
+            <label for="{{ form.sta.id_for_label }}">STA</label>
+            {{ form.sta|add_class:"form-control" }}
+          </div>
+          <div class="rm-field">
+            <label for="{{ form.bl.id_for_label }}">BL</label>
+            {{ form.bl|add_class:"form-control" }}
+          </div>
+          <div class="rm-field">
+            <label for="{{ form.wl.id_for_label }}">WL</label>
+            {{ form.wl|add_class:"form-control" }}
+          </div>
+        </div>
+        <div class="mt-4">
+          <h5>Drawing References</h5>
+          {{ drawings.management_form }}
+          {% if drawings.non_form_errors %}<div class="alert alert-danger" role="alert">{{ drawings.non_form_errors }}</div>{% endif %}
+          <div id="drawings-rows" class="rm-requirements-formset">
+            {% for item in drawings %}{% include "core/connectors/formset_row.html" %}{% endfor %}
+          </div>
+          <template id="drawings-empty">{% with item=drawings.empty_form %}{% include "core/connectors/formset_row.html" %}{% endwith %}</template>
+          <div class="mt-3"><button type="button" data-add="drawings" class="btn btn-secondary">+ Add Additional DWG Ref</button></div>
+        </div>
+      </div>
     </section>
     <section class="rm-form-panel">
-      <h2>Installation Requirements</h2><p class="text-muted">HIRF is populated automatically from the reference lookup; add other requirements below.</p>{% for req in automatic_requirements %}<p><strong>HIRF (automatic)</strong> — {{ req.note }}. Administrator review is required to remove an automatically generated requirement.</p>{% endfor %}{{ requirements.management_form }}{{ requirements.non_form_errors }}
-      <div id="requirements-rows">{% for item in requirements %}<div class="rm-requirement-editor">{{ item.as_p }}</div>{% endfor %}</div>
-      <template id="requirements-empty"><div class="rm-requirement-editor">{{ requirements.empty_form.as_p }}</div></template>
-      <button type="button" data-add="requirements" class="btn btn-secondary">+ Add Requirement</button>
+      <div class="rm-panel-title">Installation Requirements</div>
+      <p class="text-muted">HIRF is populated automatically from the reference lookup; add other requirements below.</p>
+      {% for req in automatic_requirements %}
+      <div class="rm-requirement-editor"><strong>HIRF (automatic)</strong> — {{ req.note|linebreaksbr }}<p class="text-muted">Administrator review is required to remove an automatically generated requirement.</p></div>
+      {% endfor %}
+      {{ requirements.management_form }}
+      {% if requirements.non_form_errors %}<div class="alert alert-danger" role="alert">{{ requirements.non_form_errors }}</div>{% endif %}
+      <div id="requirements-rows" class="rm-requirements-formset">
+        {% for item in requirements %}{% include "core/connectors/formset_row.html" %}{% endfor %}
+      </div>
+      <template id="requirements-empty">{% with item=requirements.empty_form %}{% include "core/connectors/formset_row.html" %}{% endwith %}</template>
+      <div class="mt-3"><button type="button" data-add="requirements" class="btn btn-secondary">+ Add Another Installation Requirement</button></div>
     </section>
-    <div class="rm-form-actions"><button type="submit" class="btn btn-primary">Save Connector</button><a href="{% url 'connector_home' %}" class="btn btn-secondary">Cancel</a></div>
+    <div class="rm-form-actions">
+      <button type="submit" class="btn btn-primary">Save Connector</button>
+      <a href="{% url 'connector_home' %}" class="btn btn-secondary">Cancel</a>
+    </div>
   </form>
 </section>
 <script>
@@ -34,8 +88,6 @@
   const panel = document.getElementById("hirf-preview");
   const result = document.getElementById("hirf-preview-result");
   if (!identifier || !category || !panel || !result) return;
-  const idRow = identifier.closest("p");
-  if (idRow) idRow.insertAdjacentElement("afterend", panel);
   let active = null;
   let lastKey = null;
   function reset() {
@@ -105,4 +157,5 @@ document.querySelectorAll("[data-add]").forEach(button => button.addEventListene
 }));
 </script>
 {% endblock %}
+
 

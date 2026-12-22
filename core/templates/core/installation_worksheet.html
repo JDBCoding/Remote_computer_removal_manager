@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Installation Worksheet — {{ log }}</title>
+<title>INSTALLATION WORKSHEET — {{ log|upper }}</title>
 <style>
 @page { size: letter portrait; margin: .55in; }
 * { box-sizing: border-box; }
@@ -65,6 +65,17 @@ p { margin: 5px 0; }
  .notice, .requirement { border-color: #555; }
  .operation { margin: 10px 0; }
  .job-fields { grid-template-columns: 1fr 1fr; }
+}
+/* Consistent manufacturing-style display. Do not mutate saved or copied data. */
+body, body *, body *::before, body *::after {
+  text-transform: uppercase !important;
+}
+/* Case-sensitive values and literal technical examples must remain readable as entered. */
+body code, body code *, body pre, body pre *,
+body input[type="email"], body input[type="password"], body input[type="url"],
+body input[autocomplete="username"], body input[name="username"],
+body input[type="file"], body .rm-preserve-case, body .rm-preserve-case * {
+  text-transform: none !important;
 }
 </style>
 </head>

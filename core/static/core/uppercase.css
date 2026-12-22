@@ -1,0 +1,11 @@
+/* Consistent manufacturing-style display. Do not mutate saved or copied data. */
+body, body *, body *::before, body *::after {
+  text-transform: uppercase !important;
+}
+/* Case-sensitive values and literal technical examples must remain readable as entered. */
+body code, body code *, body pre, body pre *,
+body input[type="email"], body input[type="password"], body input[type="url"],
+body input[autocomplete="username"], body input[name="username"],
+body input[type="file"], body .rm-preserve-case, body .rm-preserve-case * {
+  text-transform: none !important;
+}

@@ -1,6 +1,6 @@
 from django import forms
 from .models import Part, PartInstallation, DrawingReference, InstallationRequirement, PlanningRequestItem, PlanningRequest
-from django.forms import modelformset_factory, inlineformset_factory
+from django.forms import modelformset_factory, inlineformset_factory, BaseInlineFormSet
 
 
 class PartForm(forms.ModelForm):
@@ -63,12 +63,23 @@ class PartEditForm(PartForm):
 
 
 class PartInstallationForm(forms.ModelForm):
-   def __init__(self, *args, **kwargs):
+   def __init__(self, *args, allow_imported_location_edit=False, **kwargs):
        super().__init__(*args, **kwargs)
        from .ivt import location_frame
        self.initial["coordinate_system"] = location_frame(self.instance)
-       if self.is_bound and self.add_prefix("coordinate_system") not in self.data:
+       self.coordinates_locked = self.instance.xml_imported and not allow_imported_location_edit
+       if self.coordinates_locked:
+           for name in ("coordinate_system", "sta", "bl", "wl"):
+               self.fields[name].disabled = True
+       elif self.is_bound and self.add_prefix("coordinate_system") not in self.data:
            self.fields["coordinate_system"].disabled = True
+
+   def clean_coordinate_system(self):
+       # Older XML imports infer their frame from metadata. Show the inferred
+       # frame, but don't populate or change the stored field on a locked edit.
+       if self.coordinates_locked:
+           return self.instance.coordinate_system
+       return self.cleaned_data["coordinate_system"]
 
    class Meta:
        model = PartInstallation
@@ -108,10 +119,18 @@ class PrimaryDrawingReferenceForm(forms.ModelForm):
       for field in self.fields.values():
           field.required = False
 
+class PartInstallationEditSet(BaseInlineFormSet):
+   def add_fields(self, form, index):
+       super().add_fields(form, index)
+       if form.coordinates_locked and "DELETE" in form.fields:
+           form.fields["DELETE"].disabled = True
+
+
 PartInstallationFormSet = inlineformset_factory(
    Part,
    PartInstallation,
    form=PartInstallationForm,
+   formset=PartInstallationEditSet,
    extra=0,
    can_delete=True,
 )
@@ -202,5 +221,6 @@ class UnifiedRemovalForm(forms.Form):
     )
     comments = forms.CharField(widget=forms.Textarea, required=False)
     is_closed = forms.BooleanField(required=False)
+
 
 

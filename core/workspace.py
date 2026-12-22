@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_http_methods
 from .models import Part, RemovalPackage, Connector
 from .removal_refs import connector_token, connector_lookup, operation_key
+from .worksheet import render_installation_worksheet
 
 MAX_ENTRIES = 100
 
@@ -64,7 +65,8 @@ def workspace(request, package_id=None):
                                {"label": "Sheet (if applicable)", "value": ref.sht},
                                {"label": "Drawing revision", "value": ref.rev}])
             rows.append({"number": connector.connector_id, "token": number, "description": connector.description,
-                         "op": op, "location": "Connector location", "flagged": bool(connector.deletion_flagged_at),
+                         "op": op, "location": "Connector location", "location_id": location_id,
+                         "kind": "connector", "coordinate_system": connector.get_coordinate_system_display(), "flagged": bool(connector.deletion_flagged_at),
                          "xml_reference": bool(connector.xml_source_data), "fields": fields,
                          "requirements": [{"type": r.get_requirement_type_display(), "note": r.note}
                                           for r in connector.requirements.all()]})
@@ -86,12 +88,15 @@ def workspace(request, package_id=None):
                                {"label": "Sheet (if applicable)", "value": ref.sht},
                                {"label": "Drawing revision", "value": ref.rev}])
         rows.append({"number": number, "token": number, "description": part.description, "op": op,
-                     "location": location.name if location else "Not recorded",
+                     "location": location.name if location else "Not recorded", "location_id": location_id,
+                     "kind": "part", "coordinate_system": location.get_coordinate_system_display() if location else "",
                      "flagged": bool(part.deletion_flagged_at),
                      "xml_reference": bool(location and (location.xml_source_id or location.name.startswith("XML reference "))),
                      "fields": fields,
                      "requirements": [{"type": r.get_requirement_type_display(), "note": r.note}
                                       for r in part.requirements.all()]})
+    if request.POST.get("output") == "worksheet":
+        return render_installation_worksheet(request, log, rows)
     return render(request, "core/workspace_transfer.html",
                   {"rows": rows, "log": log,
                    "qa_request": f"Please open operations {', '.join(row['op'] for row in rows)} on removal log {log}."})

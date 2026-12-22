@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation Worksheet — {{ log }}</title>
+<style>
+@page { size: letter portrait; margin: .55in; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e9edf1; color: #172331; font: 14px/1.4 Arial, sans-serif; overflow-wrap: anywhere; }
+.toolbar { background: #16324d; color: white; display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 13px max(16px, calc((100% - 8.5in) / 2)); }
+.toolbar button { border: 1px solid #b8d3ec; border-radius: 5px; font: inherit; font-weight: bold; padding: 8px 13px; cursor: pointer; background: white; color: #16324d; }
+.sheet { max-width: 8.5in; margin: 18px auto; background: white; padding: .55in; box-shadow: 0 1px 8px #bcc6d0; }
+.brand { font-size: 10px; letter-spacing: 1.5px; font-weight: bold; color: #244763; }
+h1 { font-size: 22px; line-height: 1.2; margin: 4px 0 8px; }
+h2 { font-size: 15px; margin: 0; }
+h3 { font-size: 13px; margin: 0 0 4px; }
+p { margin: 5px 0; }
+.header { border-bottom: 2px solid #244763; padding-bottom: 8px; margin-bottom: 10px; }
+.job-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; margin: 10px 0; }
+.write-line { display: inline-block; border-bottom: 1px solid #657483; min-width: 110px; min-height: 18px; vertical-align: bottom; }
+.notice { font-size: 11px; border: 1px solid #788795; border-left: 4px solid #475569; padding: 7px 9px; margin: 8px 0; }
+.warning { font-weight: bold; }
+.operation { margin: 18px 0; break-inside: avoid; page-break-inside: avoid; }
+.operation-head { border-top: 2px solid #244763; border-bottom: 1px solid #9eabb8; padding: 7px 0; break-after: avoid; page-break-after: avoid; }
+.operation-head p { margin: 3px 0; }
+.operation-number { text-transform: uppercase; color: #244763; }
+.references { margin: 5px 0 8px; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 4px 10px; font-size: 11px; }
+.references span { display: block; }
+.references strong { font-size: 10px; color: #485765; }
+.requirement { border-bottom: 1px solid #c5ced5; padding: 8px 0; break-inside: avoid; page-break-inside: avoid; }
+.requirement h3 { color: #244763; }
+.requirement-note { white-space: pre-wrap; font-size: 12px; }
+.format-source { font-size: 10px; color: #485765; }
+.collect-field { display: grid; grid-template-columns: minmax(0, 48%) minmax(0, 1fr); align-items: end; gap: 8px; margin: 4px 0; break-inside: avoid; }
+.collect-blank { display: block; border-bottom: 1px solid #657483; height: 23px; }
+.operation-log { font-size: 10px; color: #485765; }
+.empty-note { font-size: 12px; }
+@media (max-width: 650px) {
+ .sheet { margin: 0; padding: 18px; }
+ .toolbar { flex-wrap: wrap; }
+ .job-fields { grid-template-columns: 1fr; }
+}
+@media print {
+ body { background: white; color: black; font-size: 11pt; }
+ .toolbar { display: none; }
+ .sheet { max-width: none; margin: 0; padding: 0; box-shadow: none; }
+ .brand, .operation-number, .requirement h3, .references strong, .format-source { color: black; }
+ .header, .operation-head { border-color: black; }
+ .notice, .requirement { border-color: #555; }
+ .operation { margin: 14px 0; }
+ .job-fields { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="toolbar"><span>Installation worksheet preview · {{ rows|length }} operations</span><button id="print-button" type="button">Print / Save as PDF</button></div>
+<main class="sheet">
+<header class="header">
+<div class="brand">REMOVAL MANAGER</div>
+<h1>Installation Data Collection Worksheet</h1>
+<div class="job-fields">
+<div><strong>Removal log:</strong> {{ log }}</div>
+<div><strong>Operations:</strong> {{ rows|length }}</div>
+<div><strong>Mechanic:</strong> <span class="write-line"></span></div>
+<div><strong>Date:</strong> <span class="write-line"></span></div>
+<div><strong>Aircraft:</strong> <span class="write-line"></span></div>
+</div>
+<div class="notice"><strong>Supplemental worksheet — not an official quality record.</strong> Verify each requirement and format against current approved engineering documentation and the applicable MESCI data collects before work. Record actual values and required inspection/buyoff in MESCI; this worksheet does not authorize work or replace MESCI.</div>
+{% if missing_formats or no_requirements %}
+<div class="notice warning">Incomplete worksheet.{% if missing_formats %} No enabled format for: {{ missing_formats|join:", " }}.{% endif %}{% if no_requirements %} {{ no_requirements }} operation(s) have no recorded installation requirements.{% endif %} Verify with Planning and approved sources.</div>
+{% endif %}
+</header>
+{% for row in rows %}
+<section class="operation">
+<header class="operation-head">
+<h2><span class="operation-number">OP {{ row.op }}</span> · {% if row.kind == "connector" %}Connector{% else %}PN{% endif %}: {{ row.number }}</h2>
+<p>{{ row.identity_description }}</p>
+<p class="operation-log">Removal log: {{ log }}</p>
+<p><strong>Location:</strong> {{ row.location|default:"Default location" }}{% if row.coordinate_system %} · {{ row.coordinate_system }} coordinates{% endif %}</p>
+</header>
+<div class="references">
+{% for field in row.reference_fields %}
+<div><strong>{{ field.label }}</strong><span>{{ field.value|default:"Not recorded" }}</span></div>
+{% endfor %}
+</div>
+{% if row.flagged or row.xml_reference %}
+<div class="notice">{% if row.flagged %}Pending deletion review — verify this reference before use. {% endif %}{% if row.xml_reference %}XML-derived reference: verify location and drawing candidates against approved engineering data.{% endif %}</div>
+{% endif %}
+{% for requirement in row.requirements %}
+<section class="requirement">
+<h3>{{ requirement.type }} <span class="operation-log">· OP {{ row.op }}</span></h3>
+<p class="requirement-note">{{ requirement.note|default:"No requirement note recorded — verify approved documentation." }}</p>
+{% if requirement.configured %}
+<p class="format-source">Format reference: {{ requirement.format_reference }}</p>
+{% for label in requirement.labels %}
+<div class="collect-field"><span class="collect-label">{{ label }}</span><span class="collect-blank"></span></div>
+{% endfor %}
+{% if requirement.note_only %}<p class="empty-note">Note-only format — confirm applicability in MESCI.</p>{% endif %}
+{% else %}
+<p class="warning empty-note">Data collect format not configured. Review the applicable MESCI data collect; no fields have been assumed.</p>
+{% endif %}
+</section>
+{% empty %}
+<p class="warning empty-note">No installation requirements recorded. This does not establish that no data collects are required.</p>
+{% endfor %}
+</section>
+{% endfor %}
+</main>
+<script>document.getElementById("print-button").addEventListener("click", () => window.print());</script>
+</body>
+</html>

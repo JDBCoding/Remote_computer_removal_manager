@@ -1,5 +1,6 @@
 import uuid
 from django.db import models
+from django.core.exceptions import ValidationError
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django.db.models import Case, When, IntegerField, Value, F, CharField
@@ -157,6 +158,55 @@ class InstallationRequirement(models.Model):
 
     def __str__(self):
         return f"{self.part.part_number} - {self.get_requirement_type_display()}"
+
+
+class DataCollectTemplate(models.Model):
+    """Local worksheet format; never an engineering instruction or official record."""
+
+    requirement_type = models.CharField(
+        max_length=10, choices=INSTALLATION_REQUIREMENTS, unique=True,
+    )
+    format_reference = models.CharField(
+        max_length=200, blank=True,
+        help_text="Source or version of the reviewed MESCI data collect format; not engineering authority.",
+    )
+    field_labels = models.TextField(
+        blank=True, max_length=4000,
+        help_text="One field label per line, in MESCI order. Do not enter actual measurements, dates, material IDs, or other job-specific values.",
+    )
+    note_only = models.BooleanField(
+        default=False, help_text="Select only when the reviewed format intentionally has no collection fields.",
+    )
+    active = models.BooleanField(
+        default=False, help_text="Enable for worksheets only after reviewing the format against MESCI.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["requirement_type"]
+        verbose_name = "data collect template"
+
+    @property
+    def labels(self):
+        return [line.strip() for line in self.field_labels.splitlines() if line.strip()]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if len(self.labels) > 40 or any(len(label) > 120 for label in self.labels):
+            errors["field_labels"] = "Use at most 40 field labels, each no longer than 120 characters."
+        if self.note_only and self.labels:
+            errors["note_only"] = "A note-only format cannot also define collection fields."
+        if self.active:
+            if not self.format_reference.strip():
+                errors["format_reference"] = "Identify the reviewed MESCI format before enabling it."
+            if not self.labels and not self.note_only:
+                errors["field_labels"] = "Enter the reviewed field labels or explicitly select note-only."
+        if errors:
+            raise ValidationError(errors)
+
+    def __str__(self):
+        return self.get_requirement_type_display()
 
 
 class PlanningRequest(models.Model):

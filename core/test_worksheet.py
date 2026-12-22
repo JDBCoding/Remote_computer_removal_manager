@@ -1,0 +1,138 @@
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.test import TestCase
+from django.urls import reverse
+
+from .models import Connector, DataCollectTemplate, Part
+from .removal_refs import connector_token
+
+
+class InstallationWorksheetTests(TestCase):
+    def setUp(self):
+        part = Part.objects.create(part_number="DEMO-PART", description="Synthetic part")
+        self.part = part
+        self.left = part.installations.create(name="LEFT", sta="1", bl="-2", wl="3")
+        self.right = part.installations.create(name="RIGHT", sta="1", bl="2", wl="3")
+        self.left.drawing_refs.create(dwg="DEMO-DRAWING", sht="1", rev="A")
+        self.right.drawing_refs.create(dwg="DEMO-DRAWING", sht="2", rev="A")
+        part.requirements.create(requirement_type="BOND", note="Synthetic note one")
+        part.requirements.create(requirement_type="BOND", note="Synthetic note two")
+        part.requirements.create(requirement_type="SEAL", note="Synthetic seal note")
+
+        self.connector = Connector.objects.create(
+            connector_id="DEMO-CONNECTOR", mating_part_number=part.pk,
+            coordinate_system="airplane", sta="4", bl="5", wl="6",
+        )
+        self.connector.requirements.create(requirement_type="BOND", note="Synthetic connector note")
+
+        self.data = {
+            "job_number": "TEST-123",
+            "parts": [connector_token(self.connector), part.pk, part.pk],
+            "operations": ["30", "10", "20"],
+            "locations": [str(self.connector.pk), str(self.left.pk), str(self.right.pk)],
+        }
+
+    def preview(self, **changes):
+        return self.client.post(reverse("workspace"), {**self.data, **changes, "output": "worksheet"})
+
+    def test_transfer_has_separate_print_form_and_preserves_locations(self):
+        response = self.client.post(reverse("workspace"), self.data)
+        self.assertContains(response, "Print Installation Worksheet")
+        self.assertContains(response, 'name="locations" value="%s"' % self.right.pk)
+        self.assertContains(response, "Submit to Planning")
+        self.assertContains(response, 'id="copy-qa"')
+
+    def test_mixed_print_uses_selected_locations_order_and_all_requirement_instances(self):
+        DataCollectTemplate.objects.create(
+            requirement_type="BOND", active=True, format_reference="Synthetic test format",
+            field_labels="First example field\n\nSecond example field",
+        )
+        response = self.preview()
+        self.assertTemplateUsed(response, "core/installation_worksheet.html")
+        self.assertEqual(response["Cache-Control"], "no-store")
+        rows = response.context["rows"]
+        self.assertEqual([row["op"] for row in rows], ["10", "20", "30"])
+        self.assertEqual([row["location"] for row in rows], ["LEFT", "RIGHT", "Connector location"])
+        self.assertEqual([len(row["requirements"]) for row in rows], [3, 3, 1])
+        self.assertContains(response, "Synthetic note one", count=2)
+        self.assertContains(response, "Synthetic note two", count=2)
+        self.assertContains(response, "Synthetic connector note", count=1)
+        self.assertContains(response, "First example field", count=5)
+        self.assertContains(response, "Second example field", count=5)
+        self.assertEqual(response.context["missing_formats"], ["SEAL"])
+        self.assertContains(response, "Incomplete worksheet.")
+        self.assertContains(response, "Print / Save as PDF")
+        self.assertContains(response, "DEMO-DRAWING", count=2)
+
+    def test_drafts_do_not_invent_or_display_fields(self):
+        DataCollectTemplate.objects.create(
+            requirement_type="BOND", active=False, field_labels="Unreviewed field",
+        )
+        res = self.preview()
+        self.assertNotContains(res, "Unreviewed field")
+        self.assertContains(res, "Data collect format not configured")
+        self.assertEqual(res.context["missing_formats"], ["BOND", "SEAL"])
+
+    def test_no_requirements_is_not_a_complete_worksheet(self):
+        self.part.requirements.all().delete()
+        response = self.preview()
+        self.assertEqual(response.context["no_requirements"], 2)
+        self.assertContains(response, "No installation requirements recorded.", count=2)
+
+    def test_validation_applies_to_print_request(self):
+        self.assertEqual(self.preview(operations=["10", "10", "30"]).status_code, 400)
+        self.assertEqual(self.preview(locations=["999", str(self.left.pk), str(self.right.pk)]).status_code, 400)
+        self.assertEqual(self.preview(parts=["unknown", self.part.pk, self.part.pk]).status_code, 400)
+
+    def test_notes_and_labels_are_escaped(self):
+        self.part.requirements.create(requirement_type="GEN_NOTE", note="<script>example</script>")
+        DataCollectTemplate.objects.create(
+            requirement_type="GEN_NOTE", active=True, format_reference="Synthetic",
+            field_labels="<img src=x onerror=example()>",
+        )
+        response = self.preview()
+        self.assertContains(response, "&lt;script&gt;example&lt;/script&gt;")
+        self.assertContains(response, "&lt;img src=x onerror=example()&gt;")
+        self.assertNotContains(response, "<script>example</script>")
+
+    def test_format_requires_reference_and_fields_or_explicit_note_only(self):
+        template = DataCollectTemplate(requirement_type="GEN_NOTE", active=True)
+        with self.assertRaises(ValidationError):
+            template.full_clean()
+        template.format_reference = "Synthetic"
+        template.note_only = True
+        template.full_clean()
+        template.field_labels = "A"
+        with self.assertRaises(ValidationError):
+            template.full_clean()
+        template.note_only = False
+        template.full_clean()
+
+    def test_admin_controls_are_superuser_only(self):
+        url = reverse("admin:core_datacollecttemplate_add")
+        user = get_user_model().objects.create_user(username="staff", is_staff=True)
+        self.client.force_login(user)
+        self.assertEqual(self.client.get(url).status_code, 302)
+        self.client.force_login(get_user_model().objects.create_superuser(username="admin"))
+        self.assertEqual(self.client.get(url).status_code, 200)
+        response = self.client.post(url, {
+            "requirement_type": "BOND", "active": "on",
+            "format_reference": "", "field_labels": "", "_save": "Save",
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(DataCollectTemplate.objects.exists())
+        response = self.client.post(url, {
+            "requirement_type": "BOND", "active": "on",
+            "format_reference": "Synthetic", "field_labels": "Label one\nLabel two", "_save": "Save",
+        })
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(DataCollectTemplate.objects.get().labels, ["Label one", "Label two"])
+
+    def test_help_documents_print_and_admin_templates(self):
+        response = self.client.get(reverse("how_to_use"))
+        self.assertContains(response, "Print Installation Worksheet")
+        self.assertContains(response, "data collect templates")
+        self.assertNotContains(response, reverse("admin:core_datacollecttemplate_changelist"))
+        self.client.force_login(get_user_model().objects.create_superuser(username="help"))
+        self.assertContains(self.client.get(reverse("how_to_use")),
+                            reverse("admin:core_datacollecttemplate_changelist"))

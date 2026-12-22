@@ -24,6 +24,15 @@
 <h3>Installation requirements for Planning</h3><ul id="requirements"></ul>
 <p id="copy-status" role="status"></p>
 </section>
+<form method="post" action="{% url 'workspace' %}" target="_blank" class="rm-form-panel" id="workspace-worksheet">
+{% csrf_token %}
+<input type="hidden" name="job_number" value="{{ log }}">
+<input type="hidden" name="output" value="worksheet">
+{% for row in rows %}<input type="hidden" name="parts" value="{{ row.token }}"><input type="hidden" name="operations" value="{{ row.op }}"><input type="hidden" name="locations" value="{{ row.location_id }}">{% endfor %}
+<div class="rm-panel-title">Installation worksheet</div>
+<p>Preview the complete removal list and recorded installation requirements in a printable worksheet. Collection fields are blank for handwritten notes. Only administrator-enabled formats are included; check missing formats and verify against MESCI.</p>
+<button type="submit" class="btn btn-secondary" id="print-worksheet">Print Installation Worksheet</button>
+</form>
 <form method="post" action="{% url 'planning_request_create' %}" class="rm-form-panel" id="workspace-plan">
 {% csrf_token %}
 <input type="hidden" name="job_number" value="{{ log }}">

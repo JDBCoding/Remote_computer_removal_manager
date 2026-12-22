@@ -11,7 +11,7 @@ def superuser_only(request):
 
 
 admin.site.has_permission = superuser_only
-from .models import Part, PartInstallation, DrawingReference, InstallationRequirement, SoftwareFeedback, Connector, ConnectorDrawing, ConnectorRequirement, HIRFReference
+from .models import Part, PartInstallation, DrawingReference, InstallationRequirement, SoftwareFeedback, Connector, ConnectorDrawing, ConnectorRequirement, HIRFReference, DataCollectTemplate
 
 
 class RequirementInline(admin.TabularInline):
@@ -216,3 +216,14 @@ class HIRFReferenceAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+
+
+@admin.register(DataCollectTemplate)
+class DataCollectTemplateAdmin(admin.ModelAdmin):
+    list_display = ("requirement_type", "format_reference", "active", "updated_at")
+    list_filter = ("active", "requirement_type")
+    readonly_fields = ("updated_at",)
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "requirement_type") if obj else fields

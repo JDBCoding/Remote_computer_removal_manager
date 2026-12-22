@@ -31,7 +31,13 @@
     </section>
     <section class="rm-form-panel">
       <div class="rm-panel-title">Install Location</div>
+      {% if form.coordinates_locked %}
+      <p class="alert alert-info"><strong>Location locked:</strong> Coordinates were established through XML import and can only be corrected by an administrator.</p>
+      {% elif form.instance.xml_imported %}
+      <p class="text-muted">XML-imported location — administrator correction permitted.</p>
+      {% else %}
       <p class="text-muted"><strong>IVT Locator:</strong> Use accurate STA, BL and WL coordinates to 2–3 decimal places for best results.</p>
+      {% endif %}
       <div class="rm-requirement-editor">
         <div class="rm-form-grid rm-form-grid-2">
           <div class="rm-field">
@@ -160,6 +166,7 @@ document.querySelectorAll("[data-add]").forEach(button => button.addEventListene
 }));
 </script>
 {% endblock %}
+
 
 
 

@@ -12,9 +12,9 @@
 
   <section class="rm-form-panel rm-guide-intro" aria-labelledby="purpose">
     <h2 id="purpose">What is Removal Manager?</h2>
-    <p>Removal Manager is a shared shop reference library. Its purpose is to reduce the time mechanics and team leads spend looking up part information, copying it into MESCI and asking Planning to add installation data collects. Each time the team records a useful, accurate reference, the next person working the same or a similar job can benefit from it.</p>
+    <p>Removal Manager is a shared shop reference library. Its purpose is to reduce the time mechanics and team leads spend looking up part and connector information, copying it into MESCI and asking Planning to add installation data collects. Each time the team records a useful, accurate reference, the next person working the same or a similar job can benefit from it.</p>
     <div class="rm-guide-flow" aria-label="Typical workflow">
-      <span>Find parts</span><span>Assign operations</span><span>QA opens operations</span><span>Transfer to MESCI</span><span>Request data collects</span>
+      <span>Find parts and connectors</span><span>Assign operations</span><span>QA opens operations</span><span>Transfer to MESCI</span><span>Request data collects</span>
     </div>
     <p class="rm-guide-notice"><strong>Reference only.</strong> Removal Manager does not replace approved engineering documentation, MESCI, QA or Planning. It does not authorize work, open operations, certify installation data or record inspection buyoff. Always confirm applicability against approved source documents.</p>
   </section>
@@ -24,7 +24,8 @@
       <h2>Using the application</h2>
       <a href="#parts">Find, add and edit parts</a>
       <a href="#locations">Locations and drawings</a>
-      <a href="#connectors">Connectors</a>
+      <a href="#connectors">Find, add and edit connectors</a>
+      <a href="#hirf-lookup">Automatic connector HIRF lookup</a>
       <a href="#ivt">IVT setup and locator</a>
       <a href="#requirements">Installation requirements</a>
       <a href="#packages">Removal packages</a>
@@ -50,8 +51,8 @@
     <ol>
       <li>Open <a href="{% url 'home' %}">Parts Control</a>. Search by part number, drawing number or description. Partial numbers and description keywords work; use <strong>Clear</strong> to return to the full index.</li>
       <li>Select a result from the <strong>Select Part</strong> dropdown to see its description, notes, related packages, locations, reference drawings and installation requirements.</li>
-      <li>If the part is not in the library, choose <strong>Add Part</strong>. Enter the exact part number and a meaningful description, then add known locations, drawings and applicable requirements. Save the record. Search first to avoid creating a duplicate; an existing number directs you to its existing record.</li>
-      <li>Use <strong>Edit Part</strong> to correct or add information. Keep shared notes relevant to future work rather than recording job-specific execution or inspection data here.</li>
+      <li>If the part is not in the library, choose <strong>Add Part</strong>. Enter the exact part number and a meaningful description, then record the location, applicable drawing references and installation requirements. Save the record. Search first to avoid creating a duplicate; an existing number directs you to its existing record.</li>
+      <li>Use <strong>Edit Part</strong> to correct or add information. XML-imported coordinates are locked for mechanics; other information can still be edited. Keep shared notes relevant to future work rather than recording job-specific execution or inspection data here.</li>
     </ol>
     <p>Parts are shared references. A correction can affect every package and future planning request that uses that part.</p>
     <a class="btn btn-secondary" href="{% url 'home' %}">Open Parts Control</a>
@@ -61,21 +62,61 @@
     <h3>Installation locations and reference drawings</h3>
     <p>One part number can be installed at multiple physical locations. Store each as its own installation location, not as a duplicate part record.</p>
     <ul>
-      <li>Use <strong>+ Add Installation Location</strong> on a selected part, or edit its existing locations. Record the applicable three-point location: station (STA), butt line (BL) and water line (WL), using the correct coordinate system for that part.</li>
+      <li>Use <strong>+ Add Installation Location</strong> on a selected part, or edit its existing locations. Choose the correct coordinate system and enter accurate station (STA), butt line (BL) and water line (WL) coordinates to two or three decimal places when available. After saving, use <strong>Locate in IVT</strong> on the detail page to visually check the location.</li>
       <li>For multiple locations with clear geometric relationships, the application calculates relative names such as Forward, Aft, Left, Right or combinations. A single location needs no directional label. Review ambiguous names and coordinates; leave unknown data blank rather than guessing.</li>
       <li>Attach as many applicable drawing references as needed to each location using <strong>+ Add Additional DWG Ref</strong>. Record drawing number, sheet, revision and a useful drawing note when known. A drawing number on the details page opens the linked drawing search; it does not prove applicability.</li>
       <li>Location notes are for useful human-entered reference information. Review added or removed drawings and locations before saving.</li>
+      <li><strong>XML-imported locations:</strong> STA, BL, WL and coordinate system are locked for mechanics. A note explains why. Only an administrator can correct or remove the imported location. Descriptions, drawing references, installation requirements and notes remain editable.</li>
+      <li><strong>Manually entered locations:</strong> mechanics can add and edit coordinates. Locks apply to each location individually, so a manually added location on an imported part remains editable.</li>
     </ul>
     <p class="rm-guide-notice">For imported boom records, verify the boom coordinate conversion and drawing candidates against approved sources. A blank sheet, revision, coordinate or note means it has not been recorded, not that it is unnecessary.</p>
   </section>
 
+  <section class="rm-form-panel rm-guide-section" id="connectors">
+    <h3>Find, add and edit connectors</h3>
+    <ol>
+      <li>Open <a href="{% url 'connector_home' %}">Connectors</a> from the Parts / Connectors toggle. Search by connector ID, drawing number or M/W part number; select the connector to view its saved record.</li>
+      <li>If no matching ID exists, select <strong>Add Connector</strong>. Enter the connector ID and optional M/W part number. The HIRF reference lookup starts when you leave the Connector ID field.</li>
+      <li>Choose the correct coordinate system, record accurate STA, BL and WL, and add applicable drawing references, BOND and TORQUE requirements. The M/W part number may be blank or reference a part not yet in the library.</li>
+      <li>Save the connector. Its details page displays the location, applicable drawing references and requirements. Use <strong>Locate in IVT</strong> to visually check the saved location. If the mating part exists, the M/W part number links to its record.</li>
+      <li>Use <strong>Edit Connector</strong> to correct shared data. Coordinates established by XML import are locked for mechanics; contact an administrator if they need correction. Use Flag for Deletion only when a record should be removed.</li>
+    </ol>
+    <p>Parts and connectors can be used together in removal packages, the removal workspace and planning requests. A connector has its own removal entry and operation number.</p>
+    <a class="btn btn-secondary" href="{% url 'connector_home' %}">Open Connectors</a>
+  </section>
+
+  <section class="rm-form-panel rm-guide-section" id="hirf-lookup">
+    <h3>Automatic connector HIRF lookup</h3>
+    <p>Removal Manager searches the two uploaded HIRF references for the connector ID. When a coordinate system is selected, its reference is checked first and the other is searched as a cross-check. The lookup runs when you leave the Connector ID field, when you change the coordinate system, and again on save. XML import and administrator refresh also run the lookup.</p>
+    <ul>
+      <li><strong>Match in the assigned reference:</strong> the complete section number and heading are recorded as the automatic HIRF requirement, with the source drawing reference displayed. Revision history, unrelated mentions and test procedure text are not copied into the note.</li>
+      <li><strong>Match in the opposite reference or both:</strong> the connector is flagged for administrator review. Its classification and coordinates are not silently changed.</li>
+      <li><strong>No matching section in either reference:</strong> the result is shown as no matching reference entry found. If a previous requirement no longer matches, it is retained for review.</li>
+      <li><strong>Missing reference or unresolved text:</strong> the check is incomplete; review the approved reference before relying on the result.</li>
+    </ul>
+    <p>New connector HIRF entries are automatic, not manually selectable. Review the saved requirement and any warning before using the record. For parts, installation requirements continue to be entered from applicable approved documents.</p>
+  </section>
+
+  <section class="rm-form-panel rm-guide-section" id="ivt">
+    <h3>IVT SuperViewer setup and locator</h3>
+    <p>Configure IVT on each workstation using the approved local setup. Locate in IVT is a reference-only viewer link; it does not approve coordinate applicability or authorize work.</p>
+    <ol>
+      <li>Open IVT and choose Options.<figure><img src="{% static 'core/ivt-setup/image1.png' %}" style="max-width:100%;height:auto" alt="IVT Options toolbar"></figure></li>
+      <li>Choose Viewer Toolbar/Menu, find HTTP Listener in the left list, select SuperViewer Depot in the right list and move HTTP Listener to the right. Use Save As to save the appropriate authorized toolbar configuration.<figure><img src="{% static 'core/ivt-setup/image2.png' %}" style="max-width:100%;height:auto" alt="Viewer Toolbar Menu with HTTP Listener selection"></figure></li>
+      <li>Open SuperViewer and load the applicable approved model. Activate the HTTP Listener.<figure><img src="{% static 'core/ivt-setup/image3.png' %}" style="max-width:100%;height:auto" alt="SuperViewer menu"></figure><figure><img src="{% static 'core/ivt-setup/image4.png' %}" style="max-width:100%;height:auto" alt="HTTP Listener toolbar icon"></figure></li>
+      <li>After saving a part or connector, open its detail page and choose Locate in IVT. Return to IVT to check the highlighted point against the intended location.<figure><img src="{% static 'core/ivt-setup/image5.png' %}" style="max-width:100%;height:auto" alt="Example of highlighted point in IVT"></figure></li>
+    </ol>
+    <p>IVT must run on the mechanic's workstation. Links are generated from the current saved coordinates when a detail page is viewed; no separate link needs to be entered. Use accurate coordinates to two or three decimal places when available. Confirm the model, coordinate frame and listener status if the link fails or the point is incorrect. A missing or unknown coordinate frame must be corrected before a part locator link can be generated. Boom conversion remains provisional until validated.</p>
+  </section>
+
   <section class="rm-form-panel rm-guide-section" id="requirements">
     <h3>Installation requirements</h3>
-    <p>Installation requirements tell Planning what data collects or data blocks may be needed to reinstall a removed part. They belong to the part record, rather than a specific removal operation.</p>
+    <p>Installation requirements tell Planning what data collects or data blocks may be needed to reinstall a removed part. They belong to the part or connector record, rather than a specific removal operation.</p>
     <ol>
       <li>Select the part and open <strong>Requirements</strong>, or use the requirements section of <strong>Edit Part</strong>.</li>
-      <li>Add each applicable type separately: Torque, Seal, Bond, HIRF, Finish, Retest, DCMA, Other or GENERAL NOTES. Use GENERAL NOTES to include additional relevant context for Planning when no specific requirement category fits.</li>
-      <li>Use the requirement note for relevant approved references or clarification. Edit or remove incorrect requirements, and save your changes.</li>
+      <li>For parts, add each applicable type separately: TORQUE, SEAL, BOND, HIRF, FINISH, RETEST, DCMA, OTHER or GENERAL NOTES. Use GENERAL NOTES when no specific category fits. For connectors, add BOND or TORQUE as needed; HIRF is populated from the reference lookup.</li>
+      <li><strong>Copy flag notes exactly as written on the applicable PL drawing.</strong> Place the flag note in the Note field. Edit or remove incorrect manual requirements and save your changes.</li>
+      <li>When the approved BAC link format is configured, recognized references such as <code>BAC1234</code> and <code>BAC1234-12</code> become clickable in saved requirement displays. More than one reference can be linked in the same note; the note itself remains unchanged. Until configured, the BAC text is displayed normally.</li>
       <li>Review applicability for the actual job. The planning message includes these requirement types and notes for each selected operation.</li>
     </ol>
     <p>No requirements listed means none have been recorded. It does not establish that no data collects are needed. Planning determines and adds the actual data collects using approved documentation.</p>
@@ -83,12 +124,12 @@
 
   <section class="rm-form-panel rm-guide-section" id="packages">
     <h3>Removal packages</h3>
-    <p>Packages are reusable collections of existing part records for recurring jobs or groups of related removals. They save the time of finding the same parts repeatedly without copying part data.</p>
+    <p>Packages are reusable collections of existing part and connector records for recurring jobs or groups of related removals. They save the time of finding the same parts repeatedly without copying part data.</p>
     <ol>
       <li>Open <a href="{% url 'package_list' %}">Removal Packages</a>. Search by package name, keyword or part number.</li>
-      <li>Choose <strong>New Package</strong>, enter a descriptive name, searchable keywords and useful context, then select existing parts. Filter the list by part number or description and use <strong>Show selected only</strong> to check membership.</li>
+      <li>Choose <strong>New Package</strong>, enter a descriptive name, searchable keywords and useful context, then select existing parts and connectors. Filter the list by part number, connector ID or description and use <strong>Show selected only</strong> to check membership.</li>
       <li>Save the package. Use <strong>Edit Package</strong> to maintain membership and <strong>Revision History</strong> to review earlier membership and notes. If another user edits it first, reload the latest version before resubmitting.</li>
-      <li>From the package detail page, choose <strong>Start Removal Workspace</strong> for MESCI preparation or <strong>Build Planning Request</strong> to start with the package's part list. Remove inapplicable entries and add individual removals as needed.</li>
+      <li>From the package detail page, choose <strong>Start Removal Workspace</strong> for MESCI preparation or <strong>Build Planning Request</strong> to start with the package's member list. Remove inapplicable entries and add individual removals as needed.</li>
     </ol>
     <p>Packages are historical references, not approved removal lists or removal sequences. A package can include a part used in other packages; it does not duplicate the part record. Package history is not a snapshot of all part data.</p>
     <a class="btn btn-secondary" href="{% url 'package_list' %}">Browse Removal Packages</a>
@@ -96,12 +137,13 @@
 
   <section class="rm-form-panel rm-guide-section" id="workspace">
     <h3>Removal Workspace and MESCI transfer</h3>
-    <p>This is the bridge between the part library and MESCI. Each physical part removal needs its own removal operation, including when several removals use the same part number.</p>
+    <p>This is the bridge between the part and connector library and MESCI. Give each physical removal its own operation, including multiple removals of the same part number.</p>
     <ol>
       <li>Open <a href="{% url 'workspace' %}">Removal Workspace</a>, either directly or from a package. Enter the removal log or job number.</li>
-      <li>Use <strong>+ Add removal</strong> and search by part number or description to select each part, installation location and distinct operation number. If the same part is removed twice, add two entries and select the location for each. Enter operation numbers from the actual removal log; the application does not assign them automatically.</li>
+      <li>Use <strong>+ Add removal</strong> and search by part number, connector ID or description. Select each part or connector, its installation location and its distinct operation number. If the same part is removed twice, add two entries and select the location for each. Enter operation numbers from the actual removal log; the application does not assign them automatically.</li>
+      <li>When a selected part has linked mating connectors, the workspace offers them as suggestions. Select only those that apply to the job. Each selected connector is a separate removal entry with its own operation number.</li>
       <li>Select <strong>Open transfer workspace</strong>. Use <strong>Copy QA request</strong> and send it to QA through your approved communication process. For example: “Please open operations 10, 11, 12 on removal log 123456.” Wait for QA to confirm the operations are opened in MESCI.</li>
-      <li>Use the individual <strong>Copy</strong> buttons to transfer the verified part information into the corresponding MESCI fields, one field at a time. Review all applicable drawing references and enter job-specific information in MESCI. Blank fields cannot be copied; complete missing data from approved sources.</li>
+      <li>Use the individual <strong>Copy</strong> buttons to transfer the verified part or connector information into the corresponding MESCI fields, one field at a time. Review all applicable drawing references and enter job-specific information in MESCI. Blank fields cannot be copied; complete missing data from approved sources.</li>
       <li>Use Previous, Next or the operation selector to move through the list. Verify each operation in MESCI as you work.</li>
       <li>When all operations are prepared, add optional planning notes and select <strong>Submit to Planning</strong>.</li>
     </ol>
@@ -111,10 +153,10 @@
 
   <section class="rm-form-panel rm-guide-section" id="planning">
     <h3>Planning requests</h3>
-    <p>Generate a clear request identifying the removal log or job, each part and its operation, and the installation requirements Planning should review for the corresponding data collects.</p>
+    <p>Generate a clear request identifying the removal log or job, each part or connector and its operation, and the installation requirements Planning should review for the corresponding data collects.</p>
     <ol>
       <li>Start from the completed <a href="{% url 'workspace' %}">Removal Workspace</a>.</li>
-      <li>The selected parts and operation numbers carry over automatically; there is no need to rebuild the list.</li>
+      <li>The selected parts, connectors and operation numbers carry over automatically; there is no need to rebuild the list.</li>
       <li>Select <strong>Submit to Planning</strong>. Review the generated message, including requirement notes and missing requirements, then choose <strong>Copy Message</strong>.</li>
       <li>Paste the reviewed message into an approved Outlook email or Teams conversation with Planning. Planning uses the removal log and operation number to locate the correct operation in MESCI and adds the applicable data collects.</li>
     </ol>
@@ -122,27 +164,10 @@
     <a class="btn btn-secondary" href="{% url 'workspace' %}">Open Removal Workspace</a>
   </section>
 
-  <section class="rm-form-panel rm-guide-section" id="connectors">
-    <h3>Connector references</h3>
-    <p>Use the Parts / Connectors toggle to search by connector ID, drawing number or M/W part number. Add a connector if no matching ID exists. Choose the coordinate system, record the location, and add approved drawing references and installation requirements. The M/W field may be left blank or can reference a part that has not been added yet.</p>
-    <p>Use Edit Connector to correct an existing ID or data. Flag incorrect records for administrator review. In the Removal Workspace, add parts or connectors and choose suggested mating connectors individually. Mixed packages and planning requests use the same operation list.</p>
-  </section>
-  <section class="rm-form-panel rm-guide-section" id="ivt">
-    <h3>IVT SuperViewer setup and locator</h3>
-    <p>Configure IVT on each workstation using the approved local setup. Locate in IVT is a reference-only viewer link; it does not approve coordinate applicability or authorize work.</p>
-    <ol>
-      <li>Open IVT and choose Options.<figure><img src="{% static 'core/ivt-setup/image1.png' %}" style="max-width:100%;height:auto" alt="IVT Options toolbar"></figure></li>
-      <li>Choose Viewer Toolbar/Menu, find HTTP Listener in the left list, select SuperViewer Depot in the right list and move HTTP Listener to the right. Use Save As to save the appropriate authorized toolbar configuration.<figure><img src="{% static 'core/ivt-setup/image2.png' %}" style="max-width:100%;height:auto" alt="Viewer Toolbar Menu with HTTP Listener selection"></figure></li>
-      <li>Open SuperViewer and load the applicable approved model. Activate the HTTP Listener.<figure><img src="{% static 'core/ivt-setup/image3.png' %}" style="max-width:100%;height:auto" alt="SuperViewer menu"></figure><figure><img src="{% static 'core/ivt-setup/image4.png' %}" style="max-width:100%;height:auto" alt="HTTP Listener toolbar icon"></figure></li>
-      <li>From the part or connector detail page, choose Locate in IVT. Return to IVT to view the highlighted point.<figure><img src="{% static 'core/ivt-setup/image5.png' %}" style="max-width:100%;height:auto" alt="Example of highlighted point in IVT"></figure></li>
-    </ol>
-    <p>IVT must run on the mechanic's workstation. Confirm the model, coordinate frame and listener status if the link fails or the point is incorrect. A missing or unknown coordinate frame must be corrected before a part locator link can be generated. Boom conversion remains provisional until validated.</p>
-  </section>
-
   <section class="rm-form-panel rm-guide-section" id="feedback">
     <h3>Corrections and software feedback</h3>
     <ul>
-      <li>For incorrect part data, correct the shared record using its edit controls. If a part should be removed altogether, use <strong>Flag for Deletion</strong> and provide a reason. The record remains available and marked for review until an administrator makes a decision.</li>
+      <li>For incorrect part or connector data, correct the shared record using its edit controls. Ask an administrator to correct locked XML locations. If a record should be removed altogether, use <strong>Flag for Deletion</strong> and provide a reason. The record remains available and marked for review until an administrator makes a decision.</li>
       <li>For a software problem, feature request or general feedback, open <a href="{% url 'contact' %}">Contact Me</a>. Pick a category, enter a subject and describe the issue. An optional reply address allows the administrator to follow up.</li>
       <li>Feedback is saved in the application even if email is unavailable. Do not include restricted information, aircraft data, part or drawing identifiers, or credentials in the feedback form.</li>
     </ul>
@@ -155,14 +180,16 @@
     <p>The application currently allows mechanics to use the shared reference library without individual accounts. The Admin area and Software Updates are restricted to active superusers. Treat changes to shared records as controlled application data maintenance.</p>
     <ul>
       <li>Open <a href="{% url 'admin:index' %}">Admin</a> and sign in with your authorized administrator account. Under Users, manage administrator accounts; use individually assigned accounts, review access and disable obsolete accounts when personnel change. Standard staff status alone does not grant access in this build.</li>
-      <li>Under Core, <strong>Parts</strong> provides part descriptions, notes, requirements, deletion flags and installation records. <strong>Part installations</strong> provides the individual installation locations and their drawing references. Prefer the normal Parts Control editing screens for everyday updates.</li>
+      <li>Under Core, <strong>Parts</strong> provides part descriptions, notes, requirements, deletion flags and installation records. <strong>Part installations</strong> provides individual installation locations and drawing references. <strong>Connectors</strong> provides connector data, requirements and HIRF/deletion review filters.</li>
       <li>Maintain the quality of the shared library, review incomplete or conflicting data, and ensure that location and drawing references are usable and applicable. Never treat administrative control as engineering approval.</li>
+      <li>Only active superusers can correct locked XML-imported coordinate values or remove an imported installation location. Sign in and use the applicable edit page or Admin; verify the corrected coordinate system and location, then use Locate in IVT. The original XML provenance remains recorded and the location remains locked to mechanics.</li>
     </ul>
     {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:index' %}">Open Administration</a>{% endif %}
   </section>
 
   <section class="rm-form-panel rm-guide-section" id="import">
     <h3>XML bulk import — airplane and boom references</h3>
+    <h4>Parts</h4>
     <p>The admin-only XML importer is intended to populate the reference library from the original supported SpreadsheetML export. Choose the coordinate system for each export. No manual column rearrangement is required.</p>
     <ol>
       <li>First preserve a recoverable database backup and test new exports on an isolated database. Open <strong>Admin &gt; Parts &gt; Import XML</strong>, select Airplane Parts or Boom Parts, select the original XML file and choose <strong>Upload and preview</strong>.</li>
@@ -173,19 +200,34 @@
     </ol>
     <p>Airplane imports save the midpoint of each XYZ axis directly as STA, BL and WL; boom imports apply the existing boom coordinate conversion. Both store three decimal places. Source identity, coordinate system and original bounds stay in internal metadata; ordinary location notes are not filled with raw XML data. Clear relative names are calculated automatically when locations share a reference frame; mixed frames require review. Re-uploading the same export can identify matching locations and repair supported older imports without creating duplicates; conflicts block import to protect existing data. Existing descriptions and installation requirements are preserved. Drawing candidates do not establish drawing applicability.</p>
     <p class="rm-guide-notice">Trust in the export is separate from validating the coordinate transformation. Only enable the host setting <code>RM_BOOM_CONVERSION_VALIDATED</code> after the designated administrator and applicable engineering authority have validated the conversion. The setting is not a QA buyoff or an approval to perform work.</p>
-    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_part_import_xml' %}">Open XML Import (Parts)</a> <a class="btn btn-secondary" href="{% url 'admin:core_connector_import_xml' %}">Open Connectors XML Import</a>{% endif %}<p>The connector importer groups component points by Point Id after removing _T and _V component suffixes and trailing numeric instance suffixes (such as .1) and calculates the bounding midpoint. IDs ending in J or JK are excluded and listed in the preview. Solid Id is ignored. Boom midpoints are converted for MESCI; the original airplane midpoint is retained for IVT. Re-importing replaces coordinates and rechecks HIRF while preserving manual M/W, drawings, notes, and bond and torque requirements. Existing connectors absent from the export are not deleted. Review the preview and choose the correct coordinate system.</p>
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_part_import_xml' %}">Open XML Import (Parts)</a>{% endif %}
+    <h4>Connectors</h4>
+    <ol>
+      <li>Open <strong>Admin &gt; Connectors &gt; Import XML</strong>. Choose the correct coordinate system and upload the original connector point export.</li>
+      <li>Select <strong>Upload and preview</strong>. Check the grouped connector IDs, component counts, excluded IDs, saved coordinates and original points. Resolve errors before confirming.</li>
+      <li>Confirm the import only after reviewing the preview. Matching connector records will have their coordinates updated and HIRF checked again; manual M/W, drawings, notes and BOND/TORQUE requirements are preserved. Records absent from the export are not deleted.</li>
+      <li>Check representative records in the connector catalogue, including their HIRF results and IVT links.</li>
+    </ol>
+    <p>The connector importer groups points by normalized Point Id, removing recognized component and numeric instance suffixes. It excludes J and JK IDs as shown in the preview and ignores Solid Id. The imported coordinate source is retained for the location reference.</p>
+    <p>XML-imported part locations and connectors are locked for mechanics. Administrator corrections remain possible. Older identifiable XML locations also retain their import provenance; data without identifiable import metadata cannot be automatically classified as imported.</p>
+    {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_connector_import_xml' %}">Open Connectors XML Import</a>{% endif %}
   </section>
 
   <section class="rm-form-panel rm-guide-section" id="hirf">
     <h3>HIRF reference management</h3>
-    <p>In Admin, open HIRF references and choose Upload / replace HIRF reference. Select the correct coordinate system, confirm the approved drawing, sheet and revision, and upload a searchable PDF. A successful replacement rechecks every connector in that coordinate system. Exact text matches add HIRF if not already recorded. Unmatched or unreadable text does not establish that HIRF is unnecessary.</p>
-    <p>Previous HIRF requirements are kept and flagged for review when the match disappears. Administrators should reconcile flagged references against approved documentation; manually added requirements remain intact. No approved-document applicability or inspection is established by the software alone.</p>
+    <ol>
+      <li>In <strong>Admin &gt; HIRF references</strong>, choose <strong>Upload / replace HIRF reference</strong>. Select Boom or Airplane, enter the approved drawing, sheet and revision, confirm the source and upload a searchable PDF. Store both references.</li>
+      <li>A successful replacement rechecks all connectors against both references. To re-extract the stored PDF text and update the automatic requirements for existing connectors without importing them again, choose <strong>Refresh connector HIRF requirements</strong>.</li>
+      <li>In <strong>Admin &gt; Connectors</strong>, filter HIRF status by Administrator review or Check incomplete. Review the stored evidence and both document results. Cross-document mismatches and double hits require review; no coordinate or classification change is made automatically.</li>
+      <li>If a previous match disappears, the existing requirement is retained for review. Verify the approved sources before correcting the record or resolving the flag. If a reference is unavailable or the text is unresolved, do not treat the result as confirmed.</li>
+    </ol>
+    <p>The reference check identifies section headings, not engineering approval or inspection buyoff.</p>
     {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_hirfreference_upload' %}">Replace HIRF reference</a>{% endif %}
   </section>
   <section class="rm-form-panel rm-guide-section" id="review">
     <h3>Deletion review and feedback inbox</h3>
     <h4>Review deletion flags</h4>
-    <p>Open <strong>Admin &gt; Parts</strong> and use the deletion-flag filter to find pending records. Review the reason and associated locations, drawings, requirements and related packages. Correct the record or use <strong>Dismiss selected deletion flags</strong> when removal is not warranted. Only delete after the authorized review and backup process. An active package protects its linked part from hard deletion; reconcile the package membership first if deletion is approved.</p>
+    <p>Open <strong>Admin &gt; Parts</strong> or <strong>Admin &gt; Connectors</strong> and use the deletion-flag filter to find pending records. Review the reason and associated locations, drawings, requirements and related packages. Correct the record or use <strong>Dismiss selected deletion flags</strong> when removal is not warranted. Only delete after the authorized review and backup process. An active package protects linked records from hard deletion; reconcile the package membership first if deletion is approved.</p>
     <h4>Handle software feedback</h4>
     <p>Open <strong>Admin &gt; Feedback inbox</strong>. Filter messages by category, status or delivery status; read the original submission, add admin notes, and move feedback through New, Under review, In progress and Resolved. Original messages are read-only and cannot be added or deleted through the inbox. Failed or previously unconfigured emails can be retried one at a time using the admin action; check Sent Items first to avoid duplicates. A pending delivery may be uncertain and is not safe to blindly resend.</p>
     {% if request.user.is_superuser %}<a class="btn btn-secondary" href="{% url 'admin:core_softwarefeedback_changelist' %}">Open Feedback Inbox</a>{% endif %}
@@ -197,6 +239,8 @@
     <p>Keep the persistent shop database and host configuration separate from application binaries. The launcher writes backups at startup, before applicable migrations and hourly while running, in the data directory's backups folder. Confirm the actual data directory, check that backups are current and recoverable, and maintain an approved independently protected copy. Use a separate test database for new builds. To request an additional backup from a source-code host, run <code>python run_removal_manager.py --backup</code> with the same approved data-directory configuration; confirm the backup destination and result. Never overwrite a populated database or copy a running SQLite database as an ad hoc backup.</p>
     <h4>Email and delivery</h4>
     <p>Feedback is stored locally regardless of email status. Notifications are optional. The feedback recipient is set by <code>RM_FEEDBACK_EMAIL</code>. The host supports approved SMTP relay settings or, on Windows, the configured classic Outlook profile using <code>RM_FEEDBACK_TRANSPORT=outlook</code>. Outlook delivery runs under the host's Windows account and may not work under an unattended server identity. For approved server deployment, confirm the supported mail transport with the hosting team. Deletion-review notifications have a separate approved SMTP recipient (<code>RM_REVIEW_EMAIL</code>) and are checked by the host in the background. Configure both recipients and the transport in the authorized host environment configuration, not in source code. Test delivery, monitor both queues and transfer notification ownership when the application owner changes.</p>
+    <h4>BAC specification links</h4>
+    <p>Set the approved BAC specification URL template in the host configuration using <code>RM_BAC_URL_TEMPLATE</code> with <code>{spec}</code> as the specification-number placeholder. Until the actual URL format is confirmed and configured, the application displays BAC numbers as plain text. After configuring, test links for each approved format against the authorized system. The notes and copied planning messages remain plain text in the database and transfer workflow.</p>
     <h4>Updates and deployment</h4>
     <p><strong>Software Updates</strong> shows the installed version and available release information if online checking has been approved and enabled. It does not download or install an update. Review the release, test on a copy of the data, stop the host, verify the backup and use the approved distribution process. Retain the previous release and matching backup for recovery; reconcile any new records before restoring. Do not expose the application outside the approved network or bypass corporate deployment and security requirements.</p>
     <p>For implementation details, consult the repository's <code>HOST-SETUP.md</code> and <code>UPDATE-PROCESS.md</code>. Server deployment is subject to organizational approval; this guide does not imply production approval.</p>
@@ -211,12 +255,13 @@
       <li>Transfer authorized superuser access and review or disable accounts no longer needed.</li>
       <li>Document the actual host, data directory, database, configuration, installed release and approved access URL.</li>
       <li>Verify scheduled backups, protected backup copies and a successful restoration using isolated data.</li>
-      <li>Review approved XML sources, conversion validation evidence, import procedures and unresolved reference-data issues.</li>
-      <li>Confirm notification routing, the Feedback inbox and outstanding deletion requests.</li>
+      <li>Review approved XML sources, conversion validation evidence, import procedures, coordinate locks and unresolved reference-data issues.</li>
+      <li>Confirm both HIRF PDFs, revisions, outstanding HIRF reviews, and the BAC link configuration if enabled. Review notification routing, the Feedback inbox and outstanding deletion requests.</li>
       <li>Review the release process, test environment and rollback procedure.</li>
-      <li>Walk through a synthetic part, removal workspace, QA request and Planning message with the incoming owner. Confirm they know where to find approved engineering sources and how to escalate a problem.</li>
+      <li>Walk through synthetic part and connector records, IVT location verification, HIRF lookup, a mixed removal package, removal workspace, QA request and Planning message with the incoming owner. Confirm they know where to find approved engineering sources and how to escalate a problem.</li>
     </ul>
   </section>
   <p class="rm-guide-back"><a href="#guide-top">Back to top</a></p>
 </section>
 {% endblock %}
+

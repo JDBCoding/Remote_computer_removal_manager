@@ -85,6 +85,10 @@
     <a class="btn btn-secondary" href="{% url 'connector_home' %}">Open Connectors</a>
   </section>
 
+  <section class="rm-form-panel rm-guide-section" id="manual-ivt-limits">
+    <h3>Manual 3-point location entry</h3>
+    <p>For manually created parts and connectors, DIRECT ENTRY accepts known or approximate STA, BL and WL. IVT LIMITS accepts six minimum/maximum coordinates and calculates the bounding-box midpoint on save. Select the source frame of the limits and the saved coordinate system. Airplane limits are converted to boom coordinates when the saved system is boom; boom limits saved as boom are not converted. The original limits are retained and can be edited. The bounding-box midpoint is not necessarily the physical center of the part. Verify the location using IVT. XML-imported locations retain their existing lock and administrator correction workflow.</p>
+  </section>
   <section class="rm-form-panel rm-guide-section" id="hirf-lookup">
     <h3>Automatic connector HIRF lookup</h3>
     <p>Removal Manager searches the two uploaded HIRF references for the connector ID. When a coordinate system is selected, its reference is checked first and the other is searched as a cross-check. The lookup runs when you leave the Connector ID field, when you change the coordinate system, and again on save. XML import and administrator refresh also run the lookup.</p>

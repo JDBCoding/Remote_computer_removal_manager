@@ -107,6 +107,8 @@ def how_to_use(request):
 
 @transaction.atomic
 def add_part(request):
+    from .forms import CreatePartLocationForm
+    create_location_form = CreatePartLocationForm(request.POST if request.method == "POST" else None, prefix="location_0")
     if request.method == "POST":
         submitted_part_number = request.POST.get("part_number", "").strip().upper()
         existing_part = None
@@ -120,7 +122,7 @@ def add_part(request):
             return redirect(reverse("home") + "?" + urlencode({"part_number": existing_part.pk}))
         part_form = PartForm(request.POST)
         formsset = InstallationRequirementFormSet(request.POST, prefix="form")
-        if part_form.is_valid() and formsset.is_valid():
+        if part_form.is_valid() and formsset.is_valid() and create_location_form.is_valid():
             try:
                 location_count = int(request.POST.get('location_count', '1') or '1')
                 if location_count != 1:
@@ -130,7 +132,7 @@ def add_part(request):
                     raise ValueError
             except ValueError:
                 return HttpResponseBadRequest('Invalid location or drawing count.')
-            coordinate_system = request.POST.get("location_0_coordinate_system", "")
+            coordinate_system = create_location_form.cleaned_data["coordinate_system"]
             if coordinate_system not in ("", "airplane", "boom"):
                 return HttpResponseBadRequest("Invalid coordinate system.")
             part = part_form.save()
@@ -139,9 +141,7 @@ def add_part(request):
                 location_name = request.POST.get(
                     f"location_{location_index}_name", ""
                 ).strip()
-                sta = request.POST.get(f"location_{location_index}_sta", "").strip()
-                bl = request.POST.get(f"location_{location_index}_bl", "").strip()
-                wl = request.POST.get(f"location_{location_index}_wl", "").strip()
+                sta, bl, wl = (create_location_form.cleaned_data[axis] for axis in ("sta", "bl", "wl"))
                 notes = request.POST.get(f"location_{location_index}_notes", "").strip()
                 if location_index == 0:
                     installation = default_installation
@@ -151,6 +151,7 @@ def add_part(request):
                     installation.bl = bl
                     installation.wl = wl
                     installation.notes = notes
+                    installation.ivt_limits_data = create_location_form.instance.ivt_limits_data
                     installation.save()
                 else:
                     installation = PartInstallation.objects.create(
@@ -203,6 +204,7 @@ def add_part(request):
             "drawing_formsets": [],
             "primary_drawing_form": None,
             "action": "Create",
+            "create_location_form": create_location_form,
             "show_location_name": False,
         },
     )

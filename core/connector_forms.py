@@ -4,13 +4,17 @@ from .location_names import coordinate_tuple
 from .models import Connector, ConnectorDrawing, ConnectorRequirement
 
 
-class ConnectorForm(forms.ModelForm):
+from .manual_location import LimitsModelForm
+
+
+class ConnectorForm(LimitsModelForm):
     def __init__(self, *args, allow_imported_location_edit=False, **kwargs):
         super().__init__(*args, **kwargs)
         self.coordinates_locked = self.instance.xml_imported and not allow_imported_location_edit
         if self.coordinates_locked:
             for name in ("coordinate_system", "sta", "bl", "wl"):
                 self.fields[name].disabled = True
+        self.setup_limits()
 
     class Meta:
         model = Connector

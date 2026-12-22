@@ -130,6 +130,12 @@ class PartInstallation(UppercaseManufacturingMixin, models.Model):
    )
    xml_source_id = models.CharField(max_length=24, null=True, blank=True, editable=False)
    xml_source_data = models.JSONField(default=dict, blank=True, editable=False)
+   ivt_limits_data = models.JSONField(default=dict, blank=True, editable=False)
+
+   @property
+   def location_source(self):
+       from .manual_location import location_source
+       return location_source(self)
    coordinate_system = models.CharField(max_length=8, choices=COORDINATE_SYSTEMS, blank=True, default="")
    sta = models.CharField(max_length=20, blank=True)
    bl = models.CharField(max_length=20, blank=True)
@@ -371,6 +377,12 @@ class Connector(UppercaseManufacturingMixin, models.Model):
     deletion_reason = models.TextField(blank=True)
     deletion_flagged_at = models.DateTimeField(null=True, blank=True)
     xml_source_data = models.JSONField(default=dict, blank=True, editable=False)
+    ivt_limits_data = models.JSONField(default=dict, blank=True, editable=False)
+
+    @property
+    def location_source(self):
+        from .manual_location import location_source
+        return location_source(self)
     hirf_status = models.CharField(max_length=20, choices=[("incomplete", "Check incomplete"), ("found", "Found in reference"),
         ("not_confirmed", "Not confirmed"), ("review", "Administrator review")], default="incomplete", editable=False)
     hirf_evidence = models.JSONField(default=dict, blank=True, editable=False)

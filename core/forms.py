@@ -62,7 +62,10 @@ class PartEditForm(PartForm):
        return number
 
 
-class PartInstallationForm(forms.ModelForm):
+from .manual_location import LimitsModelForm
+
+
+class PartInstallationForm(LimitsModelForm):
    def __init__(self, *args, allow_imported_location_edit=False, **kwargs):
        super().__init__(*args, **kwargs)
        from .ivt import location_frame
@@ -73,6 +76,7 @@ class PartInstallationForm(forms.ModelForm):
                self.fields[name].disabled = True
        elif self.is_bound and self.add_prefix("coordinate_system") not in self.data:
            self.fields["coordinate_system"].disabled = True
+       self.setup_limits()
 
    def clean_coordinate_system(self):
        # Older XML imports infer their frame from metadata. Show the inferred
@@ -92,6 +96,11 @@ class PartInstallationForm(forms.ModelForm):
            "wl": forms.TextInput(attrs={"class": "form-control"}),
            "notes": forms.Textarea(attrs={"class": "form-control", "rows": 2}),
        }
+
+class CreatePartLocationForm(PartInstallationForm):
+   def add_prefix(self, field_name):
+       return f"{self.prefix}_{field_name}" if self.prefix else field_name
+
 
 class DrawingReferenceForm(forms.ModelForm):
    class Meta:

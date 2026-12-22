@@ -118,6 +118,7 @@
                   {% endwith %}
                   {% if installation.name_needs_review and installation.relative_name != "DEFAULT" %}<p class="text-muted">Relative location needs review.</p>{% endif %}
                   <div class="spec-grid">
+                     <div>Location Source</div><div>{{ installation.location_source }}</div>
                      <div>Coordinate System</div><div>{% if installation.display_frame == "boom" or installation.display_frame == "airplane" %}{{ installation.display_frame|upper }}{% else %}NOT SPECIFIED{% endif %}</div>
                      <div>STA</div>
                      <div>{{ installation.sta|default:"—" }}</div>

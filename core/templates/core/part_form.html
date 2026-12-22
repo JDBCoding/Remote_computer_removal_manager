@@ -63,22 +63,12 @@
 <label for="location_0_name">Location Name</label>
 <input type="text" name="location_0_name" id="location_0_name" class="form-control" value="DEFAULT">
 </div>
-<div class="rm-field">
-<label for="location_0_coordinate_system">Coordinate system</label>
-<select name="location_0_coordinate_system" id="location_0_coordinate_system" class="form-select"><option value="">Not confirmed</option><option value="airplane">Airplane</option><option value="boom">Boom</option></select>
-</div>
-<div class="rm-field">
-<label for="location_0_sta">STA</label>
-<input type="text" name="location_0_sta" id="location_0_sta" class="form-control">
-</div>
-<div class="rm-field">
-<label for="location_0_bl">BL</label>
-<input type="text" name="location_0_bl" id="location_0_bl" class="form-control">
-</div>
-<div class="rm-field">
-<label for="location_0_wl">WL</label>
-<input type="text" name="location_0_wl" id="location_0_wl" class="form-control">
-</div>
+{{ create_location_form.errors }}
+{% include "core/ivt_entry.html" with form=create_location_form %}
+<div class="rm-field"><label for="{{ create_location_form.coordinate_system.id_for_label }}">Coordinate system</label>{{ create_location_form.coordinate_system }}</div>
+<div class="rm-field"><label for="{{ create_location_form.sta.id_for_label }}">STA</label>{{ create_location_form.sta }}</div>
+<div class="rm-field"><label for="{{ create_location_form.bl.id_for_label }}">BL</label>{{ create_location_form.bl }}</div>
+<div class="rm-field"><label for="{{ create_location_form.wl.id_for_label }}">WL</label>{{ create_location_form.wl }}</div>
 <div class="rm-field rm-field-full location-notes-field">
 <label for="location_0_notes">Location Notes</label>
 <textarea name="location_0_notes" id="location_0_notes" class="form-control" rows="2"></textarea>
@@ -162,6 +152,7 @@
 </div>
 
                 {% else %}{{ form.name.as_hidden }}{% endif %}
+{% include "core/ivt_entry.html" %}
 <div class="rm-field">
 <label for="{{ form.coordinate_system.id_for_label }}">Coordinate system</label>
 {{ form.coordinate_system }}
@@ -698,6 +689,45 @@ field.id = field.id.replace(
 });
 </script>
 
+<script>
+document.querySelectorAll("[data-ivt-entry]").forEach(panel => {
+  const form = panel.closest("form");
+  const prefix = panel.dataset.prefix.slice(0, -3);
+  const field = name => form.elements.namedItem(prefix + name);
+  const mode = field("location_method"), source = field("limits_frame"), target = field("coordinate_system");
+  const limits = panel.querySelector("[data-ivt-limits]"), preview = panel.querySelector("[data-ivt-preview]");
+  const axes = ["sta", "bl", "wl"];
+  function update() {
+    const active = mode.value === "limits";
+    limits.hidden = !active;
+    axes.forEach(axis => { field(axis).readOnly = active; field(axis).required = !active && field(axis).dataset.wasRequired === "true"; });
+    if (!active) return;
+    const pairs = axes.map(axis => ["min", "max"].map(end => field(axis + "_" + end).value.trim()));
+    if (pairs.some(pair => pair.some(v => !v || !Number.isFinite(Number(v))) || Number(pair[0]) > Number(pair[1]))) {
+      preview.textContent = "ENTER SIX VALID LIMITS.";
+      return;
+    }
+    if (!target.value || (source.value === "boom" && target.value === "airplane")) {
+      preview.textContent = "SELECT COMPATIBLE COORDINATE SYSTEMS.";
+      return;
+    }
+    let [x,y,z] = pairs.map(pair => (Number(pair[0]) + Number(pair[1])) / 2);
+    if (source.value === "airplane" && target.value === "boom") {
+      const dx=x-1652.41655, dz=z-136.04685;
+      x=0.97806976*dx+0.20827758*dz;
+      z=-0.20827758*dx+0.97806976*dz;
+    }
+    const point=[x,y,z].map(v=>v.toFixed(3));
+    axes.forEach((axis,i)=>{field(axis).value=point[i];});
+    preview.textContent="CALCULATED CENTER: "+point.join(" / ")+" (SERVER RECHECKS ON SAVE)";
+  }
+  axes.forEach(axis => {field(axis).dataset.wasRequired=String(field(axis).required);});
+  panel.addEventListener("input",update);
+  panel.addEventListener("change",update);
+  target.addEventListener("change",update);
+  update();
+});
+</script>
 {% endblock %}
  
 

@@ -1,0 +1,20 @@
+{% if not form.coordinates_locked and not form.instance.xml_imported %}
+<div class="rm-field rm-field-full" data-ivt-entry data-prefix="{{ form.sta.html_name }}">
+  <label for="{{ form.location_method.id_for_label }}">Location entry method</label>
+  {{ form.location_method }}
+  <div data-ivt-limits>
+    <p class="text-muted">Enter all six IVT limits. The server calculates the bounding-box midpoint, not necessarily the physical center. Select the frame of the limits separately from the saved coordinate system.</p>
+    <label for="{{ form.limits_frame.id_for_label }}">IVT limits coordinate system</label>
+    {{ form.limits_frame }}
+    <div class="rm-form-grid rm-form-grid-2">
+      <div><label for="{{ form.sta_min.id_for_label }}">STA / X MIN</label>{{ form.sta_min }}</div>
+      <div><label for="{{ form.sta_max.id_for_label }}">STA / X MAX</label>{{ form.sta_max }}</div>
+      <div><label for="{{ form.bl_min.id_for_label }}">BL / Y MIN</label>{{ form.bl_min }}</div>
+      <div><label for="{{ form.bl_max.id_for_label }}">BL / Y MAX</label>{{ form.bl_max }}</div>
+      <div><label for="{{ form.wl_min.id_for_label }}">WL / Z MIN</label>{{ form.wl_min }}</div>
+      <div><label for="{{ form.wl_max.id_for_label }}">WL / Z MAX</label>{{ form.wl_max }}</div>
+    </div>
+    <p data-ivt-preview aria-live="polite"></p>
+  </div>
+</div>
+{% endif %}

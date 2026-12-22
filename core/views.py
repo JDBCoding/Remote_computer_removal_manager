@@ -18,7 +18,7 @@ from .models import (
     RemovalPackageMember,
     Connector,
 )
-from .ivt import locator_for_part
+from .ivt import locator_for_part, location_frame
 from .removal_refs import connector_lookup, connector_token, operation_key
 from .location_names import refresh_location_names, names_in_reference_frame, display_name, location_version
 from .forms import (
@@ -82,6 +82,7 @@ def home(request):
                                          [location_version(loc) for loc in installations])
         for loc, calculated in zip(installations, names):
             loc.ivt_url = locator_for_part(loc)
+            loc.display_frame = location_frame(loc)
             loc.relative_name = display_name(loc.name, calculated)
             loc.name_needs_review = calculated is None
     return render(

@@ -118,7 +118,7 @@
                   {% endwith %}
                   {% if installation.name_needs_review and installation.relative_name != "DEFAULT" %}<p class="text-muted">Relative location needs review.</p>{% endif %}
                   <div class="spec-grid">
-                     <div>Coordinate System</div><div>{% if installation.coordinate_system == "boom" or installation.coordinate_system == "airplane" %}{{ installation.get_coordinate_system_display|upper }}{% else %}NOT SPECIFIED{% endif %}</div>
+                     <div>Coordinate System</div><div>{% if installation.display_frame == "boom" or installation.display_frame == "airplane" %}{{ installation.display_frame|upper }}{% else %}NOT SPECIFIED{% endif %}</div>
                      <div>STA</div>
                      <div>{{ installation.sta|default:"—" }}</div>
                      <div>BL</div>

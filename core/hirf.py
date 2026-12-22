@@ -123,7 +123,7 @@ def sync_hirf(connector, reference=None, index=None, references=None):
                     "entries": entries}
         if entries:
             status = "found"
-            note = "\n".join(f'{entry["section"]} {entry["label"]}' for entry in entries)
+            note = "\n".join(entry["section"] for entry in entries)
             if not any(req.automatic for req in current):
                 ConnectorRequirement.objects.create(connector=connector, requirement_type="HIRF", note=note, automatic=True)
             else:

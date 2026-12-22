@@ -153,7 +153,7 @@ class ConnectorTests(TestCase):
         self.assertEqual(c.hirf_status, "found")
         req = c.requirements.get()
         self.assertTrue(req.automatic)
-        self.assertEqual(req.note, "1.2.3 TEST-C01 (Example label)")
+        self.assertEqual(req.note, "1.2.3")
         sync_hirf(c)
         self.assertEqual(c.requirements.count(), 1)
         replace_reference(**{**params, "revision": "B"}, pages=["TEST-C011"])
@@ -219,7 +219,7 @@ class ConnectorTests(TestCase):
         self.assertContains(form, endpoint)
         self.assertEqual(self.client.post(reverse("connector_add"), self.data()).status_code, 302)
         c = Connector.objects.get()
-        self.assertEqual(c.requirements.get(automatic=True).note, "1.2.3 TEST-C01 (Complete label)")
+        self.assertEqual(c.requirements.get(automatic=True).note, "1.2.3")
         self.assertEqual(c.hirf_status, "found")
 
     def test_new_manual_hirf_entry_is_rejected(self):
@@ -251,13 +251,14 @@ class ConnectorTests(TestCase):
             self.assertRedirects(self.client.post(url, {"action": "refresh_saved"}),
                                  reverse("admin:core_hirfreference_changelist"))
         req.refresh_from_db()
-        self.assertEqual(req.note, "1.2.3 TEST-C01 (Full mixed-case label)")
+        self.assertEqual(req.note, "1.2.3")
         self.assertEqual(c.requirements.filter(automatic=True).count(), 1)
         self.assertTrue(c.requirements.filter(pk=manual.pk, note="Keep me").exists())
         response = self.client.get(reverse("connector_home"), {"connector": c.pk})
         self.assertContains(response, req.note, count=1)
         self.assertContains(response, "TEST-DWG SHT 1 REV A")
         self.assertNotContains(response, "Old noisy PDF page listing")
+        self.assertNotContains(response, "Full mixed-case label")
 
     def test_flag_and_admin_reference_permissions(self):
         c = self.create()

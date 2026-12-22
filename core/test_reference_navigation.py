@@ -4,6 +4,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from .models import Connector, Part
+from .parts_xml_import import CONVERSION_VERSION
 
 
 class AnchorParser(HTMLParser):
@@ -41,6 +42,16 @@ class ReferenceNavigationTests(TestCase):
         for label in ("AIRPLANE", "BOOM", "NOT SPECIFIED"):
             self.assertContains(response, f"<div>{label}</div>", html=True)
         self.assert_new_tab(response, reverse("how_to_use") + "#ivt")
+
+    def test_legacy_xml_frame_matches_edit_form(self):
+        part = Part.objects.create(part_number="DEMO-LEGACY", description="Synthetic")
+        loc = part.installations.create(coordinate_system="", sta="1", bl="2", wl="3",
+                                        xml_source_data={"conversion": CONVERSION_VERSION})
+        response = self.client.get(reverse("home"), {"part_number": part.pk})
+        self.assertContains(response, "<div>BOOM</div>", html=True)
+        self.assertNotContains(response, "<div>NOT SPECIFIED</div>", html=True)
+        loc.refresh_from_db()
+        self.assertEqual(loc.coordinate_system, "")
 
     def test_connector_coordinate_frame_and_mating_reference(self):
         part = Part.objects.create(part_number="DEMO-MATE", description="Synthetic")

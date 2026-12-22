@@ -95,7 +95,7 @@ p { margin: 5px 0; }
 {% for requirement in row.requirements %}
 <section class="requirement{% if requirement.hirf %} hirf{% endif %}">
 <h3>{{ requirement.type }} <span class="operation-log">· OP {{ row.op }}</span></h3>
-<p class="requirement-note">{{ requirement.note|default:"No requirement note recorded — verify approved documentation." }}</p>
+{% if not requirement.hirf or not requirement.automatic %}<p class="requirement-note">{{ requirement.note|default:"No requirement note recorded — verify approved documentation." }}</p>{% endif %}
 {% if requirement.configured %}
 {% if requirement.hirf and not requirement.note_only %}
 {% if requirement.hirf_review %}<p class="warning empty-note">HIRF reference requires review. Confirm drawing and test sections against approved sources before use.</p>{% endif %}
@@ -103,7 +103,7 @@ p { margin: 5px 0; }
 <p class="empty-note"><strong>Reference candidate:</strong> {{ requirement.hirf_reference.drawing }} · Sheet {{ requirement.hirf_reference.sheet }} · Rev {{ requirement.hirf_reference.revision }}</p>
 {% endif %}
 {% for entry in requirement.hirf_sections %}
-<div class="hirf-group"><p class="empty-note"><strong>Test section:</strong> {{ entry.section }} · {{ entry.label }}</p>
+<div class="hirf-group"><p class="empty-note"><strong>Test section:</strong> {{ entry.section }}</p>
 <div class="collect-grid">{% for label in requirement.labels %}<div class="collect-field"><span class="collect-label">{{ label }}</span><span class="collect-blank"></span></div>{% endfor %}</div></div>
 {% empty %}
 <div class="collect-grid"><div class="collect-field"><span class="collect-label">TEST DRAWING / SHEET</span><span class="collect-blank"></span></div><div class="collect-field"><span class="collect-label">TEST SECTION</span><span class="collect-blank"></span></div>

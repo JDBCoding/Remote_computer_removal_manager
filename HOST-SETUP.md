@@ -13,7 +13,7 @@ This is a development test package, not an approved production release.
    ```
 4. Create the administrator account when prompted. Mechanics do not need accounts. Open the displayed local browser address.
 5. For approved LAN testing only, stop the server, set RM_BIND to 0.0.0.0 and RM_ALLOWED_HOSTS to localhost,127.0.0.1 and the approved host name/IP. Use a restricted firewall rule and approved network configuration. Do not expose the service to the internet. Admin credentials require approved HTTPS protection on shared networks.
-6. Keep the data folder on the host's local disk, not a network share or synchronized folder. Startup and hourly backups are stored in its backups subfolder; retain an independently protected copy as required by local policy.
+6. Keep the data folder on the host's local disk, not a network share or synchronized folder. Verified daily backups run while the server is running, including the development runserver. Set RM_BACKUP_DIR in .env to an approved absolute backup directory separate from the active database (default: data folder/backups). Keep the active database on a local disk. Retain an independently protected copy as required by local policy.
 7. Stop the host before maintenance. Do not overwrite an existing database or replace a running executable. Use a separate test data directory when evaluating a new build.
 
 Email and update checks are optional and require approved configuration. No real email or internal network validation is included in CI. Automatic update installation and rollback are not yet implemented.
@@ -88,3 +88,14 @@ links. Do not commit internal URLs or local configuration to the repository.
 The renderer recognizes BAC plus four digits, optionally followed by a hyphen
 and one or two digits, preserves saved notes, and opens links in a new tab.
 Validate the actual destination on the authorized internal network.
+
+## Database protection
+
+- Stop the server and other database writers before upgrading. Create an independent verified backup before pulling or migrating.
+- Run `python manage.py backup_database` or `python run_removal_manager.py --backup` to make a manual snapshot. Both use SQLite's online backup API and an integrity check, not a raw copy of the live file.
+- The admin DATABASE BACKUPS page shows the configured destination, last successful snapshot, failures and recent files. The button is restricted to active superusers.
+- `python manage.py migrate` creates a verified pre-migration snapshot of an existing SQLite database and blocks the migration if backup fails.
+- Automatic snapshots run once per UTC day while the server runs; failures retry hourly. Daily snapshots are retained for 30 days. Manual, pre-migration and legacy snapshots are not automatically removed. Monitor available storage.
+- Backups contain all database records, including account data. Restrict folder permissions and use approved storage. Do not commit snapshots or status files to GitHub. The backup does not include .env, application code or external files.
+- UNC filesystem paths no longer use SQLite file URIs. This does not make a live SQLite database on a network share safe, particularly in WAL mode. Keep the working database local and validate backup destination permissions.
+- Restore only with all server processes stopped, preserve the current database first, and verify a snapshot on an isolated copy before replacing anything. No one-click restore is exposed.

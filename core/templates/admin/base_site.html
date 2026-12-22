@@ -3,3 +3,6 @@
 {% block extrastyle %}{{ block.super }}
 <link rel="stylesheet" href="{% static 'core/uppercase.css' %}">
 {% endblock %}
+
+{% block nav-global %}{{ block.super }}{% if request.user.is_superuser %}<a href="{% url 'database_backups' %}">DATABASE BACKUPS</a>{% endif %}{% endblock %}
+{% block userlinks %}{{ block.super }}{% if request.user.is_superuser %} / <a href="{% url 'database_backups' %}">DATABASE BACKUPS</a>{% endif %}{% endblock %}

@@ -25,3 +25,5 @@ dist/
 import/
 .pytest_cache/
 .coverage
+
+.rm-backup-status.json*

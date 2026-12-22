@@ -12,47 +12,7 @@ from datetime import timedelta
 import webbrowser
 
 
-def backup(path):
-    folder = path.parent / "backups"
-    folder.mkdir(exist_ok=True)
-    target = folder / datetime.now(timezone.utc).strftime("shop-%Y%m%dT%H%M%S%fZ.sqlite3")
-    from contextlib import closing
-    temporary = target.with_suffix(".partial")
-    try:
-        with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as source:
-            with closing(sqlite3.connect(temporary)) as dest:
-                source.backup(dest)
-                if dest.execute("PRAGMA quick_check").fetchone() != ("ok",):
-                    raise RuntimeError("Backup validation failed")
-        temporary.replace(target)
-    finally:
-        temporary.unlink(missing_ok=True)
-    print("Backup saved", target)
-    return target
-
-
-def prune_backups(path):
-    """Keep hourly snapshots for 24 hours, then one per UTC day for 30 days."""
-    now = datetime.now(timezone.utc)
-    days = set()
-    for item in sorted((path.parent / "backups").glob("shop-*.sqlite3"), reverse=True):
-        if not re.fullmatch(r"shop-\d{8}T\d{12}Z\.sqlite3", item.name):
-            continue
-        stamp = datetime.strptime(item.stem[5:], "%Y%m%dT%H%M%S%fZ").replace(tzinfo=timezone.utc)
-        age = now - stamp
-        if age > timedelta(days=30) or (age > timedelta(days=1) and stamp.date() in days):
-            item.unlink()
-        else:
-            days.add(stamp.date())
-
-
-def scheduled_backups(path, stop):
-    while not stop.wait(3600):
-        try:
-            backup(path)
-            prune_backups(path)
-        except Exception:
-            logging.exception("Scheduled backup failed")
+from core.database_backup import backup, scheduled_backups, daily_if_due
 
 
 def initialize(path):
@@ -65,8 +25,6 @@ def initialize(path):
     executor = MigrationExecutor(connection)
     targets = executor.loader.graph.leaf_nodes()
     pending = executor.migration_plan(targets)
-    if existing and pending:
-        backup(path)
     if existing:
         applied = {name for app, name in executor.loader.applied_migrations if app == "core"}
         known = {name for app, name in executor.loader.disk_migrations if app == "core"}
@@ -116,7 +74,7 @@ def main():
     if args.backup:
         if not path.is_file() or not path.stat().st_size:
             raise RuntimeError("No database available for backup")
-        backup(path)
+        print("Backup saved", backup(path))
         return
     initialize(path)
     call_command("check")
@@ -140,8 +98,7 @@ def main():
         cursor.execute("PRAGMA journal_mode=WAL")
         if cursor.fetchone()[0].lower() != "wal":
             raise RuntimeError("Could not enable SQLite WAL; use a local disk.")
-    backup(path)
-    prune_backups(path)
+    daily_if_due(path)
     stop = threading.Event()
     worker = threading.Thread(target=scheduled_backups, args=(path, stop), daemon=True)
     worker.start()

@@ -1,0 +1,16 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<h1>DATABASE BACKUPS</h1>
+<p>BACKUP LOCATION: <code>{{ folder }}</code></p>
+<p>Configure an approved separate storage location using RM_BACKUP_DIR in the host .env file, then restart the server.</p>
+{% if error %}<p class="errornote">{{ error }}</p>{% endif %}
+{% if status.state == "failed" %}<p class="errornote">{{ status.error }} LAST ATTEMPT: {{ status.attempted_at }}</p>{% endif %}
+{% if stale %}<p class="errornote">NO RECENT VERIFIED SNAPSHOT FOUND IN THE CONFIGURED FOLDER.</p>{% endif %}
+<p>LAST SUCCESSFUL BACKUP IN THIS FOLDER: {{ latest|default:"NONE" }}</p>
+<form method="post">{% csrf_token %}<input type="submit" value="BACK UP DATABASE NOW"></form>
+<p>Automatic backups run once per UTC day while the server is running. Daily snapshots are retained for 30 days. Manual, pre-migration and older legacy backups are not automatically deleted. Review storage usage periodically.</p>
+<p>Backups contain the entire database. Restrict access to approved administrators. No restore is performed by this page.</p>
+<table><thead><tr><th>TIME (UTC)</th><th>TYPE</th><th>FILE</th></tr></thead><tbody>
+{% for stamp, kind, file in rows %}<tr><td>{{ stamp|date:"Y-m-d H:i:s" }}</td><td>{{ kind }}</td><td><code>{{ file.name }}</code></td></tr>{% empty %}<tr><td colspan="3">NO SNAPSHOTS FOUND</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

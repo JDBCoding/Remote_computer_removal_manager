@@ -17,7 +17,10 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include
 
+from core.admin_backup import backup_view
+
 urlpatterns = [
+    path('admin/database-backups/', admin.site.admin_view(backup_view), name='database_backups'),
     path('admin/', admin.site.urls),
     path('', include('core.urls')),
 ]

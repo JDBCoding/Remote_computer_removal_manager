@@ -54,5 +54,20 @@ class ConnectorRequirementSet(BaseInlineFormSet):
             raise forms.ValidationError("A HIRF requirement is already recorded for this connector.")
 
 
-ConnectorRequirementFormSet = inlineformset_factory(Connector, ConnectorRequirement, formset=ConnectorRequirementSet,
+class ConnectorRequirementForm(forms.ModelForm):
+    class Meta:
+        model = ConnectorRequirement
+        fields = ["requirement_type", "note"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # New HIRF entries come from the reference lookup. Keep existing
+        # manually recorded entries editable rather than silently discarding them.
+        if self.instance._state.adding:
+            field = self.fields["requirement_type"]
+            field.choices = [(value, label) for value, label in field.choices if value != "HIRF"]
+
+
+ConnectorRequirementFormSet = inlineformset_factory(Connector, ConnectorRequirement, form=ConnectorRequirementForm, formset=ConnectorRequirementSet,
     fields=["requirement_type", "note"], extra=1, can_delete=True, max_num=100, validate_max=True)
+

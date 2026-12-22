@@ -1,4 +1,5 @@
 {% extends 'core/base.html' %}
+{% load bac_links %}
 {% block content %}
 <section class="rm-planning-page">
        <header class="rm-form-header">
@@ -72,7 +73,7 @@
                                                         </div>
                                                         {% if req.note %}
                                                         <div class="rm-requirement-note">
-                                                               {{ req.note }}
+                                                               {{ req.note|link_bac }}
                                                         </div>
                                                         {% endif %}
                                                  </div>

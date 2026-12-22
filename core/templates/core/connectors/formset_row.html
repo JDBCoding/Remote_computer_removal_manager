@@ -1,0 +1,22 @@
+{% load widget_tweaks %}
+<div class="rm-requirement-editor">
+  {% for hidden in item.hidden_fields %}{{ hidden }}{% endfor %}
+  {% if item.errors %}<div class="alert alert-danger" role="alert">{{ item.errors }}</div>{% endif %}
+  <div class="rm-form-grid rm-form-grid-2">
+    {% for field in item.visible_fields %}
+      {% if field.name != "DELETE" %}
+        <div class="rm-field">
+          {{ field.label_tag }}
+          {% if field.name == "requirement_type" %}
+            {{ field|add_class:"form-select" }}
+          {% else %}
+            {{ field|add_class:"form-control" }}
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% if item.DELETE %}
+    <div class="delete-row"><label class="form-check-label" for="{{ item.DELETE.id_for_label }}">{{ item.DELETE }} Delete this {% if item.dwg %}drawing reference{% else %}requirement{% endif %}</label></div>
+  {% endif %}
+</div>

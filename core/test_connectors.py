@@ -171,6 +171,40 @@ class ConnectorTests(TestCase):
         self.assertEqual(entries[0]["label"], "TEST-C01 (Example wrapped label)")
         self.assertEqual(entries[0]["pages"], [1, 2])
 
+    def test_hirf_preview_before_save_is_read_only(self):
+        params = dict(drawing="TEST-DWG", sheet="1", revision="A",
+                      filename="test.pdf", raw=b"synthetic")
+        replace_reference(**params, coordinate_system="airplane",
+                          pages=["1.2.3 TEST-C01 (Complete label) ....... 10"])
+        replace_reference(**params, coordinate_system="boom",
+                          pages=["1.2.4 TEST-OTHER (Other) ....... 11"])
+        endpoint = reverse("connector_hirf_preview")
+        response = self.client.get(endpoint, {"connector_id": " test-c01 "})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["references"]["airplane"]["entries"][0]["label"],
+                         "TEST-C01 (Complete label)")
+        self.assertEqual(response.json()["references"]["boom"]["state"], "no_match")
+        response = self.client.get(endpoint, {"connector_id": "TEST-C01", "coordinate_system": "boom"})
+        self.assertEqual(response.json()["coordinate_system"], "boom")
+        self.assertEqual(list(response.json()["references"]), ["boom", "airplane"])
+        self.assertEqual(Connector.objects.count(), 0)
+        self.assertEqual(self.client.get(endpoint, {"connector_id": "X" * 65}).status_code, 400)
+        form = self.client.get(reverse("connector_add"))
+        self.assertContains(form, "Both HIRF references are checked automatically")
+        self.assertNotContains(form, '<option value="HIRF">')
+        self.assertContains(form, endpoint)
+        self.assertEqual(self.client.post(reverse("connector_add"), self.data()).status_code, 302)
+        c = Connector.objects.get()
+        self.assertEqual(c.requirements.get(automatic=True).note, "1.2.3 TEST-C01 (Complete label)")
+        self.assertEqual(c.hirf_status, "found")
+
+    def test_new_manual_hirf_entry_is_rejected(self):
+        data = self.data()
+        data["requirements-0-requirement_type"] = "HIRF"
+        response = self.client.post(reverse("connector_add"), data)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(Connector.objects.count(), 0)
+
     def test_refresh_existing_hirf_notes_and_display_once(self):
         c = self.create()
         params = dict(drawing="TEST-DWG", sheet="1", revision="A",
@@ -325,4 +359,5 @@ class ConnectorTests(TestCase):
         self.assertFalse(report["records"])
         with self.assertRaises(ValueError):
             import_connector(report)
+
 

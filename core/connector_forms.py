@@ -5,6 +5,13 @@ from .models import Connector, ConnectorDrawing, ConnectorRequirement
 
 
 class ConnectorForm(forms.ModelForm):
+    def __init__(self, *args, allow_imported_location_edit=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.coordinates_locked = self.instance.xml_imported and not allow_imported_location_edit
+        if self.coordinates_locked:
+            for name in ("coordinate_system", "sta", "bl", "wl"):
+                self.fields[name].disabled = True
+
     class Meta:
         model = Connector
         fields = ["connector_id", "mating_part_number", "coordinate_system", "sta", "bl", "wl", "notes"]
@@ -70,4 +77,5 @@ class ConnectorRequirementForm(forms.ModelForm):
 
 ConnectorRequirementFormSet = inlineformset_factory(Connector, ConnectorRequirement, form=ConnectorRequirementForm, formset=ConnectorRequirementSet,
     fields=["requirement_type", "note"], extra=1, can_delete=True, max_num=100, validate_max=True)
+
 

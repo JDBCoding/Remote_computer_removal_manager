@@ -77,3 +77,14 @@ and directions, set `RM_BOOM_CONVERSION_VALIDATED=1` in the host's local .env
 and restart. This removes the per-import conversion acknowledgement. Otherwise
 the source is marked verified but the conversion remains provisional. This is
 not an inspection, an installation authorization, or a QA buyoff.
+
+## BAC specification hyperlinks
+
+Set `RM_BAC_URL_TEMPLATE` in the host's ignored local `.env` file to the approved
+internal specification lookup URL, replacing the specification number with the
+literal `{spec}` placeholder. Alternatively set the environment variable before
+starting the host. Restart to apply the configuration. An empty value disables
+links. Do not commit internal URLs or local configuration to the repository.
+The renderer recognizes BAC plus four digits, optionally followed by a hyphen
+and one or two digits, preserves saved notes, and opens links in a new tab.
+Validate the actual destination on the authorized internal network.

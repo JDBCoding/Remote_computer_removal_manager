@@ -11,7 +11,14 @@ TEST_TEMPLATE = "https://example.invalid/spec?number={spec}&mode=view"
 class BACLinkTests(SimpleTestCase):
     def test_recognition_and_token_boundaries(self):
         note = "BAC1234, bac5678-12; BAC1234-123 BAC12345 ABAC1234 BAC1234A BAC1234-9."
-        self.assertEqual(BAC_PATTERN.findall(note), ["BAC1234", "bac5678-12"])
+        self.assertEqual(BAC_PATTERN.findall(note), ["BAC1234", "bac5678-12", "BAC1234-9"])
+
+    @override_settings(RM_BAC_URL_TEMPLATE="https://example.invalid/search?action=view&n={spec}")
+    def test_single_digit_suffix_and_base_spec(self):
+        result = link_bac("BAC1234-4 and BAC1234 and BAC1234-12")
+        for spec in ("BAC1234-4", "BAC1234", "BAC1234-12"):
+            self.assertIn(f'href="https://example.invalid/search?action=view&amp;n={spec}"', result)
+        self.assertEqual(result.count("<a "), 3)
 
     @override_settings(RM_BAC_URL_TEMPLATE="")
     def test_unconfigured_preserves_text_and_escapes_html(self):

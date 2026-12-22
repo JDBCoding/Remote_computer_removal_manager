@@ -11,7 +11,7 @@ from django.utils.safestring import mark_safe
 register = template.Library()
 
 # Do not link a prefix of a longer or currently unsupported specification.
-BAC_PATTERN = re.compile(r"(?<![A-Z0-9_])BAC[0-9]{4}(?:-[0-9]{2})?(?![A-Z0-9_-])", re.IGNORECASE | re.ASCII)
+BAC_PATTERN = re.compile(r"(?<![A-Z0-9_])BAC[0-9]{4}(?:-[0-9]{1,2})?(?![A-Z0-9_-])", re.IGNORECASE | re.ASCII)
 
 
 def bac_url(spec):

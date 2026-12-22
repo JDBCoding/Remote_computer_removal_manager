@@ -152,6 +152,13 @@ class ConnectorRequirementInline(admin.TabularInline):
     extra = 0
 
 
+class AdminConnectorForm(ConnectorForm):
+    # The admin site is restricted to active superusers above.
+    def __init__(self, *args, **kwargs):
+        kwargs["allow_imported_location_edit"] = True
+        super().__init__(*args, **kwargs)
+
+
 @admin.register(Connector)
 class ConnectorAdmin(admin.ModelAdmin):
     change_list_template = "admin/core/connector/change_list.html"
@@ -160,7 +167,7 @@ class ConnectorAdmin(admin.ModelAdmin):
         return [path("import-xml/", self.admin_site.admin_view(lambda request: connector_xml_view(self, request)),
                      name="core_connector_import_xml")] + super().get_urls()
 
-    form = ConnectorForm
+    form = AdminConnectorForm
     list_display = ("connector_id", "mating_part_number", "coordinate_system", "hirf_status", "deletion_flagged_at")
     list_filter = ("coordinate_system", "deletion_flagged_at", "hirf_status")
     search_fields = ("connector_id", "mating_part_number", "drawing_refs__dwg")
@@ -208,3 +215,4 @@ class HIRFReferenceAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+

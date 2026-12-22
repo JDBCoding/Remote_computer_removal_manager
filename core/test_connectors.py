@@ -60,6 +60,30 @@ class ConnectorTests(TestCase):
         self.assertEqual(c.requirements.get().pk, req.pk)
         self.assertEqual(c.drawing_refs.get().pk, dwg.pk)
 
+    def test_connector_form_matches_part_panel_layout(self):
+        url = reverse("connector_add")
+        response = self.client.get(url)
+        self.assertContains(response, '<div class="rm-panel-title">Add Connector</div>', html=True)
+        self.assertContains(response, '<div class="rm-panel-title">Install Location</div>', html=True)
+        self.assertContains(response, '<div class="rm-panel-title">Installation Requirements</div>', html=True)
+        self.assertContains(response, 'id="hirf-preview"')
+        self.assertContains(response, 'id="id_drawings-__prefix__-dwg"')
+        self.assertContains(response, 'id="id_requirements-__prefix__-requirement_type"')
+        data = self.data()
+        data.update({"drawings-TOTAL_FORMS": "2", "drawings-1-dwg": "TEST-DWG-2",
+                     "drawings-1-sht": "2", "drawings-1-rev": "B",
+                     "requirements-TOTAL_FORMS": "2", "requirements-1-requirement_type": "TORQUE",
+                     "requirements-1-note": "Second requirement"})
+        self.assertEqual(self.client.post(url, data).status_code, 302)
+        connector = Connector.objects.get()
+        self.assertEqual(connector.drawing_refs.count(), 2)
+        self.assertEqual(connector.requirements.count(), 2)
+        edit = self.client.get(reverse("connector_edit", args=[connector.pk]))
+        self.assertContains(edit, '<div class="rm-panel-title">Edit Connector</div>', html=True)
+        self.assertContains(edit, "TEST-DWG-2")
+        self.assertContains(edit, "Second requirement")
+        self.assertContains(edit, 'id="id_drawings-0-DELETE"')
+
     def test_mixed_workflow_and_suggestions(self):
         c = self.create()
         c.requirements.create(requirement_type="TORQUE", note="Synthetic")
@@ -359,5 +383,6 @@ class ConnectorTests(TestCase):
         self.assertFalse(report["records"])
         with self.assertRaises(ValueError):
             import_connector(report)
+
 
 

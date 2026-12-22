@@ -1,4 +1,5 @@
 {% extends "core/base.html" %}
+{% load bac_links %}
 {% load widget_tweaks %}
 {% block content %}
 <section class="rm-form-page">
@@ -64,9 +65,10 @@
     </section>
     <section class="rm-form-panel">
       <div class="rm-panel-title">Installation Requirements</div>
+<p class="text-muted">Copy flag notes exactly as written on the applicable PL drawing.</p>
       <p class="text-muted">HIRF is populated automatically from the reference lookup; add other requirements below.</p>
       {% for req in automatic_requirements %}
-      <div class="rm-requirement-editor"><strong>HIRF (automatic)</strong> — {{ req.note|linebreaksbr }}<p class="text-muted">Administrator review is required to remove an automatically generated requirement.</p></div>
+      <div class="rm-requirement-editor"><strong>HIRF (automatic)</strong> — {{ req.note|link_bac }}<p class="text-muted">Administrator review is required to remove an automatically generated requirement.</p></div>
       {% endfor %}
       {{ requirements.management_form }}
       {% if requirements.non_form_errors %}<div class="alert alert-danger" role="alert">{{ requirements.non_form_errors }}</div>{% endif %}
@@ -158,5 +160,6 @@ document.querySelectorAll("[data-add]").forEach(button => button.addEventListene
 }));
 </script>
 {% endblock %}
+
 
 

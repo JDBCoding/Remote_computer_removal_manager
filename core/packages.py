@@ -1,3 +1,4 @@
+from .models import uppercase_manufacturing_text
 """Manage user-curated historical part groupings, never engineering sequences."""
 from django import forms
 from django.contrib import messages
@@ -27,8 +28,14 @@ class PackageForm(forms.Form):
         self.package = package
         super().__init__(*args, **kwargs)
 
+    def clean_keywords(self):
+        return uppercase_manufacturing_text(self.cleaned_data["keywords"])
+
+    def clean_description(self):
+        return uppercase_manufacturing_text(self.cleaned_data["description"])
+
     def clean_name(self):
-        name = self.cleaned_data["name"].strip()
+        name = uppercase_manufacturing_text(self.cleaned_data["name"].strip())
         existing = RemovalPackage.objects.filter(name__iexact=name)
         if self.package:
             existing = existing.exclude(pk=self.package.pk)

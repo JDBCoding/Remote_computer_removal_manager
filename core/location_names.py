@@ -52,9 +52,10 @@ def directional_names(points, tolerance=TOLERANCE):
 
 
 def is_generated(name):
+    name = name.upper()
     words = name.split()
-    return (not name or name == "DEFAULT" or name.startswith("XML reference ")
-            or all(w in {"Forward", "Aft", "Left", "Right", "Lower", "Upper", "Middle"} for w in words))
+    return (not name or name == "DEFAULT" or name.startswith("XML REFERENCE ")
+            or all(w in {"FORWARD", "AFT", "LEFT", "RIGHT", "LOWER", "UPPER", "MIDDLE"} for w in words))
 
 
 def display_name(existing, calculated):
@@ -83,7 +84,8 @@ def refresh_location_names(part):
                                         [location_version(loc) for loc in locations])
     changed = []
     for loc, name in zip(locations, computed):
-        result = display_name(loc.name, name)
+        from .models import uppercase_manufacturing_text
+        result = uppercase_manufacturing_text(display_name(loc.name, name))
         if loc.name != result:
             loc.name = result
             changed.append(loc)

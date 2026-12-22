@@ -88,7 +88,7 @@ class PartRenameTests(TransactionTestCase):
         self.assertFalse(Part.objects.filter(pk=self.old).exists())
         self.assertEqual(Part.objects.count(), 1)
         self.assertEqual(Part.objects.get(pk=self.new).description, "EDITED DESCRIPTION")
-        self.assertEqual(Part.objects.get(pk=self.new).notes, "Edited notes")
+        self.assertEqual(Part.objects.get(pk=self.new).notes, "EDITED NOTES")
         self.assert_references(self.new)
         self.assertEqual(self.client.get(reverse("edit_part", args=[self.new])).status_code, 200)
 
@@ -103,7 +103,7 @@ class PartRenameTests(TransactionTestCase):
         response = self.client.post(self.url, data)
         self.assertRedirects(response, reverse("add_install_location", args=[self.new]))
         part = Part.objects.get(pk=self.new)
-        self.assertEqual(part.requirements.get(requirement_type="SEAL").note, "New req")
+        self.assertEqual(part.requirements.get(requirement_type="SEAL").note, "NEW REQ")
         self.assertTrue(part.installations.get(pk=self.loc.pk).drawing_refs.filter(dwg="NEW-DWG").exists())
         self.assertFalse(Part.objects.filter(pk=self.old).exists())
 

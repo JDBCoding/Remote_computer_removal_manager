@@ -80,7 +80,7 @@ class XMLLocationLockTests(TestCase):
         self.manual.refresh_from_db()
         self.assertEqual(self.coordinates(self.imported), before)
         self.assertEqual(self.coordinates(self.manual), ("boom", "100", "101", "102"))
-        self.assertEqual(self.imported.notes, "Updated location note")
+        self.assertEqual(self.imported.notes, "UPDATED LOCATION NOTE")
         self.assertTrue(self.imported.drawing_refs.filter(dwg="EDITED-DWG").exists())
         self.assertEqual(self.part.installations.count(), 2)
         self.assertContains(self.client.get(reverse("home"), {"part_number": self.part.pk}), "Locate in IVT")
@@ -116,9 +116,9 @@ class XMLLocationLockTests(TestCase):
         self.assertEqual(self.client.post(self.connector_url, self.connector_data(self.connector)).status_code, 302)
         self.connector.refresh_from_db()
         self.assertEqual(self.coordinates(self.connector), before)
-        self.assertEqual(self.connector.notes, "Edited connector note")
+        self.assertEqual(self.connector.notes, "EDITED CONNECTOR NOTE")
         self.assertEqual(self.connector.drawing_refs.get().dwg, "EDITED-DWG")
-        self.assertEqual(self.connector.requirements.get().note, "Edited requirement")
+        self.assertEqual(self.connector.requirements.get().note, "EDITED REQUIREMENT")
         self.assertContains(self.client.get(reverse("connector_home"), {"connector": self.connector.pk}), "Locate in IVT")
 
     def test_manual_connector_and_new_location_remain_editable(self):

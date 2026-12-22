@@ -8,6 +8,7 @@ from django.urls import reverse
 from urllib.parse import urlencode
 from django.views.decorators.http import require_POST, require_http_methods
 from django.db.models import Case, When, Value, IntegerField, Q
+from .models import uppercase_manufacturing_text
 from .models import (
     Part,
     PartInstallation,
@@ -324,7 +325,7 @@ def flag_part(request, pk):
         if not reason or len(reason) > 2000:
             return render(request, "core/flag_part.html", {"part": part, "error": "Enter a reason of up to 2000 characters.", "reason": reason}, status=400)
         created = Part.objects.filter(pk=pk, deletion_flagged_at__isnull=True).update(
-            deletion_reason=reason, deletion_flagged_at=timezone.now(), deletion_notified_at=None)
+            deletion_reason=uppercase_manufacturing_text(reason), deletion_flagged_at=timezone.now(), deletion_notified_at=None)
         messages.info(request, "Deletion review requested." if created else "This part is already awaiting review.")
         return redirect(reverse("home") + "?" + urlencode({"part_number": pk}))
     return render(request, "core/flag_part.html", {"part": part})

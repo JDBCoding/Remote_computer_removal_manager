@@ -55,11 +55,11 @@ class InstallationWorksheetTests(TestCase):
         self.assertEqual([row["op"] for row in rows], ["10", "20", "30"])
         self.assertEqual([row["location"] for row in rows], ["LEFT", "RIGHT", "Connector location"])
         self.assertEqual([len(row["requirements"]) for row in rows], [3, 3, 1])
-        self.assertContains(response, "Synthetic note one", count=2)
-        self.assertContains(response, "Synthetic note two", count=2)
-        self.assertContains(response, "Synthetic connector note", count=1)
-        self.assertContains(response, "First example field", count=5)
-        self.assertContains(response, "Second example field", count=5)
+        self.assertContains(response, "SYNTHETIC NOTE ONE", count=2)
+        self.assertContains(response, "SYNTHETIC NOTE TWO", count=2)
+        self.assertContains(response, "SYNTHETIC CONNECTOR NOTE", count=1)
+        self.assertContains(response, "FIRST EXAMPLE FIELD", count=5)
+        self.assertContains(response, "SECOND EXAMPLE FIELD", count=5)
         self.assertEqual(response.context["missing_formats"], ["SEAL"])
         self.assertContains(response, "Incomplete worksheet.")
         self.assertContains(response, "Print / Save as PDF")
@@ -77,7 +77,7 @@ class InstallationWorksheetTests(TestCase):
             requirement_type="BOND", active=False, field_labels="Unreviewed field",
         )
         res = self.preview()
-        self.assertNotContains(res, "Unreviewed field")
+        self.assertNotContains(res, "UNREVIEWED FIELD")
         self.assertContains(res, "Data collect format not configured")
         self.assertEqual(res.context["missing_formats"], ["BOND", "SEAL"])
 
@@ -87,7 +87,7 @@ class InstallationWorksheetTests(TestCase):
         self.part.requirements.create(requirement_type="RETEST", note="Retest reference note")
         DataCollectTemplate.objects.create(requirement_type="RETEST", active=False, field_labels="Test drawing")
         response = self.preview()
-        self.assertContains(response, "Retest reference note", count=2)
+        self.assertContains(response, "RETEST REFERENCE NOTE", count=2)
         self.assertNotContains(response, "Test drawing")
         self.assertEqual(response.context["missing_formats"], [])
         DataCollectTemplate.objects.filter(requirement_type="RETEST").update(active=True, format_reference="Synthetic")
@@ -126,8 +126,8 @@ class InstallationWorksheetTests(TestCase):
             field_labels="<img src=x onerror=example()>",
         )
         response = self.preview()
-        self.assertContains(response, "&lt;script&gt;example&lt;/script&gt;")
-        self.assertContains(response, "&lt;img src=x onerror=example()&gt;")
+        self.assertContains(response, "&lt;SCRIPT&gt;EXAMPLE&lt;/SCRIPT&gt;")
+        self.assertContains(response, "&lt;IMG SRC=X ONERROR=EXAMPLE()&gt;")
         self.assertNotContains(response, "<script>example</script>")
 
     def test_format_requires_reference_and_fields_or_explicit_note_only(self):
@@ -161,7 +161,7 @@ class InstallationWorksheetTests(TestCase):
             "format_reference": "Synthetic", "field_labels": "Label one\nLabel two", "_save": "Save",
         })
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(DataCollectTemplate.objects.get().labels, ["Label one", "Label two"])
+        self.assertEqual(DataCollectTemplate.objects.get().labels, ["LABEL ONE", "LABEL TWO"])
 
     def test_help_documents_print_and_admin_templates(self):
         response = self.client.get(reverse("how_to_use"))

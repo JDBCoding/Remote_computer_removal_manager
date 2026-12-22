@@ -167,13 +167,13 @@ class XmlImportAdminTests(TestCase):
         manual.refresh_from_db()
         self.assertEqual((loc.sta, loc.bl, loc.wl), tuple(rec["coordinates"]))
         self.assertEqual(loc.name, "DEFAULT")
-        self.assertEqual(loc.notes, "User-authored note")
+        self.assertEqual(loc.notes, "USER-AUTHORED NOTE")
         self.assertEqual(loc.xml_source_id, source_key(rec))
         self.assertEqual(loc.xml_source_data, source_metadata(rec))
         self.assertEqual(drawing.sht, "7")
         self.assertEqual(drawing.rev, "A")
         self.assertEqual(manual.sta, "10")
-        self.assertEqual(manual.notes, "Keep manual note")
+        self.assertEqual(manual.notes, "KEEP MANUAL NOTE")
         self.assertEqual(part.description, "KEEP EXISTING DESCRIPTION")
         self.assertEqual(part.installations.count(), 2)
         loc.name = "Renamed by mechanic"
@@ -183,8 +183,8 @@ class XmlImportAdminTests(TestCase):
         self.assertEqual(preview.context["location_changes"]["unchanged"], 1)
         self.client.post(self.url, {"action": "confirm", "coordinate_review": "yes", "token": preview.context["token"]})
         loc.refresh_from_db()
-        self.assertEqual(loc.name, "Renamed by mechanic")
-        self.assertEqual(loc.notes, "Mechanic note")
+        self.assertEqual(loc.name, "RENAMED BY MECHANIC")
+        self.assertEqual(loc.notes, "MECHANIC NOTE")
         self.assertEqual(part.installations.count(), 2)
 
     def test_existing_coordinate_conflict_blocks_import(self):
@@ -331,8 +331,8 @@ class XmlInstanceIdentifierTests(TestCase):
         self.assertEqual(import_records(report), dict(parts=1, locations=2, repaired=0, unchanged=0, drawings=4))
         part = Part.objects.get(pk=prefix)
         locations = {loc.name: loc for loc in part.installations.all()}
-        self.assertEqual(set(locations), {"Left", "Right"})
-        for name, mid in [("Left", (2., -5., 4.)), ("Right", (2., 5., 4.))]:
+        self.assertEqual(set(locations), {"LEFT", "RIGHT"})
+        for name, mid in [("LEFT", (2., -5., 4.)), ("RIGHT", (2., 5., 4.))]:
             loc = locations[name]
             expected = boom_coordinates(mid) if mode == "boom" else tuple(f"{v:.3f}" for v in mid)
             self.assertEqual((loc.sta, loc.bl, loc.wl), expected)
@@ -346,7 +346,7 @@ class XmlInstanceIdentifierTests(TestCase):
         self.assertEqual(Part.objects.filter(pk=prefix).count(), 1)
         self.assertEqual(part.installations.count(), 2)
         self.assertEqual(DrawingReference.objects.filter(installation__part=part).count(), 4)
-        self.assertEqual(part.requirements.get().note, "Keep this")
+        self.assertEqual(part.requirements.get().note, "KEEP THIS")
 
     def test_airplane_instances_group_and_reimport_without_duplicates(self):
         self.check_grouping("airplane", "TEST-AIR")
@@ -359,4 +359,4 @@ class XmlInstanceIdentifierTests(TestCase):
         old.installations.create(name="DEFAULT", notes="Keep existing")
         self.check_grouping("airplane", "TEST-AIR")
         old.refresh_from_db()
-        self.assertEqual(old.installations.get().notes, "Keep existing")
+        self.assertEqual(old.installations.get().notes, "KEEP EXISTING")

@@ -1,4 +1,5 @@
 import uuid
+import re
 from django.db import models
 from django.core.exceptions import ValidationError
 from django.db.models.signals import post_save
@@ -22,6 +23,35 @@ INSTALLATION_REQUIREMENTS = [
     ("GEN_NOTE", "GENERAL NOTES")
     
 ]
+
+
+
+# Normalize human-entered manufacturing text, not source evidence or internal keys.
+# Preserve literal URLs and email addresses embedded in notes.
+_CASE_SENSITIVE = re.compile(r"(?:https?://|ftp://|www\.)[^\s<>]+|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", re.IGNORECASE)
+
+
+def uppercase_manufacturing_text(value):
+    if not isinstance(value, str):
+        return value
+    pieces = []
+    end = 0
+    for match in _CASE_SENSITIVE.finditer(value):
+        pieces.extend((value[end:match.start()].upper(), match.group()))
+        end = match.end()
+    pieces.append(value[end:].upper())
+    return "".join(pieces)
+
+
+class UppercaseManufacturingMixin:
+    uppercase_fields = ()
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        for field in self.uppercase_fields:
+            if fields is None or field in fields:
+                setattr(self, field, uppercase_manufacturing_text(getattr(self, field)))
+        super().save(*args, **kwargs)
 
 
 class PartQuerySet(models.QuerySet):
@@ -55,7 +85,8 @@ class PartQuerySet(models.QuerySet):
            )
        )
 
-class Part(models.Model):
+class Part(UppercaseManufacturingMixin, models.Model):
+   uppercase_fields = ("notes", "deletion_reason")
    objects = PartQuerySet.as_manager()
    id = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
    part_number = models.CharField(max_length=64, primary_key=True)
@@ -85,7 +116,8 @@ class Part(models.Model):
                setattr(self, field, value.strip().upper())
        super().save(*args, **kwargs)
 
-class PartInstallation(models.Model):
+class PartInstallation(UppercaseManufacturingMixin, models.Model):
+   uppercase_fields = ("name", "notes")
    part = models.ForeignKey(
        Part,
        on_delete=models.CASCADE,
@@ -134,7 +166,8 @@ class PartInstallation(models.Model):
        return f"{self.part.part_number} - {self.name}"
 
    
-class DrawingReference(models.Model):
+class DrawingReference(UppercaseManufacturingMixin, models.Model):
+   uppercase_fields = ("dwg", "sht", "rev", "note")
    installation = models.ForeignKey(
        PartInstallation,
        on_delete=models.CASCADE,
@@ -147,7 +180,8 @@ class DrawingReference(models.Model):
    def __str__(self):
        return f"{self.dwg} | SHT {self.sht} | REV {self.rev}"
 
-class InstallationRequirement(models.Model):
+class InstallationRequirement(UppercaseManufacturingMixin, models.Model):
+    uppercase_fields = ("note",)
     part = models.ForeignKey(
         Part, on_delete=models.CASCADE, related_name="requirements"
     )
@@ -160,8 +194,9 @@ class InstallationRequirement(models.Model):
         return f"{self.part.part_number} - {self.get_requirement_type_display()}"
 
 
-class DataCollectTemplate(models.Model):
+class DataCollectTemplate(UppercaseManufacturingMixin, models.Model):
     """Local worksheet format; never an engineering instruction or official record."""
+    uppercase_fields = ("format_reference", "field_labels")
 
     requirement_type = models.CharField(
         max_length=10, choices=INSTALLATION_REQUIREMENTS, unique=True,
@@ -209,7 +244,8 @@ class DataCollectTemplate(models.Model):
         return self.get_requirement_type_display()
 
 
-class PlanningRequest(models.Model):
+class PlanningRequest(UppercaseManufacturingMixin, models.Model):
+    uppercase_fields = ("job_number", "notes")
     job_number = models.CharField(
         max_length=10,
         blank=True,
@@ -220,7 +256,8 @@ class PlanningRequest(models.Model):
     parts = models.ManyToManyField(Part)
 
 
-class PlanningRequestItem(models.Model):
+class PlanningRequestItem(UppercaseManufacturingMixin, models.Model):
+    uppercase_fields = ("operation",)
     planning_request = models.ForeignKey(
         PlanningRequest, on_delete=models.CASCADE, related_name="items"
     )
@@ -231,8 +268,9 @@ class PlanningRequestItem(models.Model):
         return f"WO {self.planning_request.job_number} - Op {self.operation} - Part {self.part.part_number}"
 
 
-class RemovalPackage(models.Model):
+class RemovalPackage(UppercaseManufacturingMixin, models.Model):
     """A reusable grouping of historical reference records, not a removal sequence."""
+    uppercase_fields = ("name", "keywords", "description")
     name = models.CharField(max_length=100)
     keywords = models.CharField(max_length=240, blank=True)
     description = models.TextField(max_length=2000, blank=True)
@@ -264,7 +302,8 @@ class RemovalPackageMember(models.Model):
         ]
 
 
-class RemovalPackageRevision(models.Model):
+class RemovalPackageRevision(UppercaseManufacturingMixin, models.Model):
+    uppercase_fields = ("name", "keywords", "description")
     package = models.ForeignKey(RemovalPackage, on_delete=models.CASCADE, related_name="revisions")
     number = models.PositiveIntegerField()
     name = models.CharField(max_length=100)
@@ -318,8 +357,9 @@ class SoftwareFeedback(models.Model):
     def __str__(self):
         return f"Feedback #{self.pk}: {self.subject}"
 
-class Connector(models.Model):
+class Connector(UppercaseManufacturingMixin, models.Model):
     """A distinct equipment reference, with its own single physical location."""
+    uppercase_fields = ("notes", "deletion_reason")
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     connector_id = models.CharField(max_length=64, unique=True)
     mating_part_number = models.CharField("M/W part number", max_length=64, blank=True, db_index=True)
@@ -366,7 +406,8 @@ class Connector(models.Model):
         return self.connector_id
 
 
-class ConnectorDrawing(models.Model):
+class ConnectorDrawing(UppercaseManufacturingMixin, models.Model):
+    uppercase_fields = ("dwg", "sht", "rev", "note")
     connector = models.ForeignKey(Connector, on_delete=models.CASCADE, related_name="drawing_refs")
     dwg = models.CharField(max_length=50)
     sht = models.CharField(max_length=20, blank=True)
@@ -378,7 +419,8 @@ class ConnectorDrawing(models.Model):
                                                 name="unique_connector_drawing")]
 
 
-class ConnectorRequirement(models.Model):
+class ConnectorRequirement(UppercaseManufacturingMixin, models.Model):
+    uppercase_fields = ("note",)
     connector = models.ForeignKey(Connector, on_delete=models.CASCADE, related_name="requirements")
     requirement_type = models.CharField(max_length=10, choices=[("BOND", "BOND"), ("TORQUE", "TORQUE"), ("HIRF", "HIRF")])
     note = models.TextField(blank=True)
@@ -391,7 +433,8 @@ class RemovalPackageConnectorMember(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["package", "connector"], name="unique_removal_package_connector")]
 
-class HIRFReference(models.Model):
+class HIRFReference(UppercaseManufacturingMixin, models.Model):
+    uppercase_fields = ("drawing", "sheet", "revision")
     coordinate_system = models.CharField(max_length=8, choices=COORDINATE_SYSTEMS, primary_key=True)
     drawing = models.CharField(max_length=64)
     sheet = models.CharField(max_length=20)

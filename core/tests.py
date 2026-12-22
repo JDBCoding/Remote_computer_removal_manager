@@ -131,13 +131,13 @@ class PartWorkflowTests(TestCase):
         self.assertEqual(response.status_code, 302)
         req = self.part.requirements.get(requirement_type="GEN_NOTE")
         self.assertEqual(req.get_requirement_type_display(), "GENERAL NOTES")
-        self.assertEqual(req.note, "Synthetic general note")
+        self.assertEqual(req.note, "SYNTHETIC GENERAL NOTE")
         self.assertContains(self.client.get(url), "GENERAL NOTES")
         self.assertContains(self.client.get(reverse("home"), {"part_number": self.part.pk}), "GENERAL NOTES")
         response = self.client.post(reverse("planning_request_create"), {
             "parts": [self.part.pk], "operations": ["010"], "job_number": "TEST",
         })
-        self.assertIn("GENERAL NOTES - Synthetic general note", response.context["planning_message"])
+        self.assertIn("GENERAL NOTES - SYNTHETIC GENERAL NOTE", response.context["planning_message"])
         self.assertNotIn("GEN_NOTE", response.context["planning_message"])
 
     def test_planning_same_part_multiple_operations(self):
@@ -166,7 +166,7 @@ class PartWorkflowTests(TestCase):
         self.client.post(url, {"reason": "Duplicate"})
         self.part.refresh_from_db()
         self.assertEqual(self.part.deletion_flagged_at, stamp)
-        self.assertEqual(self.part.deletion_reason, "Synthetic review")
+        self.assertEqual(self.part.deletion_reason, "SYNTHETIC REVIEW")
         self.assertIsNone(self.part.deletion_notified_at)
 
     def test_numeric_part_requirements_route(self):
@@ -514,8 +514,8 @@ class RemovalPackageTests(TestCase):
             warnings.simplefilter("error", UnorderedObjectListWarning)
             page1 = self.client.get(reverse("package_list"), {"q": "fixture"}).context["packages"]
             page2 = self.client.get(reverse("package_list"), {"q": "fixture", "page": 2}).context["packages"]
-        self.assertEqual([item.name for item in page1], names[:24])
-        self.assertEqual([item.name for item in page2], names[24:])
+        self.assertEqual([item.name for item in page1], [name.upper() for name in names[:24]])
+        self.assertEqual([item.name for item in page2], [name.upper() for name in names[24:]])
 
     def test_no_empty_unknown_or_duplicate_name_package(self):
         first = self.create_package()
@@ -546,9 +546,9 @@ class RemovalPackageTests(TestCase):
         self.assertEqual(history[0].part_numbers, [self.b.pk, self.c.pk])
         self.assertContains(self.client.get(reverse("package_history", args=[package.pk])), "Revision 1")
         response = self.client.post(url, dict(payload, keywords="stale change"))
-        self.assertContains(response, "changed while you were editing", status_code=409)
+        self.assertContains(response, "CHANGED while you were editing", status_code=409)
         package.refresh_from_db()
-        self.assertEqual(package.keywords, "changed")
+        self.assertEqual(package.keywords, "CHANGED")
         self.assertEqual(package.revisions.count(), 2)
         # An unchanged save is not a new revision.
         self.assertEqual(self.client.post(url, dict(payload, revision=2)).status_code, 302)

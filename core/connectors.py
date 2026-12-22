@@ -1,3 +1,4 @@
+from .models import uppercase_manufacturing_text
 """Connector catalogue: a separate record type, not a synthetic part."""
 from django.contrib import messages
 from django.db import IntegrityError, transaction
@@ -90,7 +91,7 @@ def connector_flag(request, pk):
         reason = request.POST.get("reason", "").strip()
         if reason and len(reason) <= 2000:
             Connector.objects.filter(pk=pk, deletion_flagged_at__isnull=True).update(
-                deletion_reason=reason, deletion_flagged_at=timezone.now())
+                deletion_reason=uppercase_manufacturing_text(reason), deletion_flagged_at=timezone.now())
             messages.info(request, "Connector deletion review requested.")
             return redirect(connector_url(connector))
         error = "Enter a reason of up to 2000 characters."

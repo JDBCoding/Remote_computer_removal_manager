@@ -79,6 +79,35 @@ def contents_entries(identifier, pages, candidates):
     return sorted(entries.values(), key=lambda entry: tuple(map(int, entry["section"].split("."))))
 
 
+def identifier_variants(identifier):
+    """Search the exact ID and its single optional zero after D, never a prefix."""
+    identifier = identifier.strip().upper()
+    match = re.fullmatch(r"D(0?)([1-9][0-9]*[A-Z]*)", identifier)
+    if not match:
+        return (identifier,)
+    alternate = "D" + ("" if match.group(1) else "0") + match.group(2)
+    return (identifier, alternate)
+
+
+def lookup_identifier(identifier, pages, index):
+    """Combine both exact searches; deduplicate sections within a document."""
+    matches = set()
+    entries = {}
+    for variant in identifier_variants(identifier):
+        candidates = matching_pages(variant, pages, index)
+        matches.update(candidates)
+        for entry in contents_entries(variant, pages, candidates):
+            section = entry["section"]
+            if section not in entries:
+                entries[section] = {**entry, "matched_identifiers": [variant]}
+            else:
+                existing = entries[section]
+                existing["pages"] = sorted(set(existing["pages"]) | set(entry["pages"]))
+                existing["matched_identifiers"].append(variant)
+    return sorted(matches), sorted(entries.values(),
+                                   key=lambda entry: tuple(map(int, entry["section"].split("."))))
+
+
 def reference_indexes():
     return {ref.coordinate_system: (ref, index_pages(ref.pages))
             for ref in HIRFReference.objects.defer("pdf_data").all()}
@@ -92,8 +121,7 @@ def cross_reference_matches(identifier, assigned, references):
             results[category] = {"state": "unavailable", "entries": []}
             continue
         ref, idx = references[category]
-        matches = matching_pages(identifier, ref.pages, idx)
-        entries = contents_entries(identifier, ref.pages, matches)
+        matches, entries = lookup_identifier(identifier, ref.pages, idx)
         results[category] = {
             "state": "matched" if entries else ("unresolved" if matches else "no_match"),
             "drawing": ref.drawing, "sheet": ref.sheet, "revision": ref.revision,
@@ -116,8 +144,7 @@ def sync_hirf(connector, reference=None, index=None, references=None):
     if reference:
         if index is None:
             index = index_pages(reference.pages)
-        matches = matching_pages(connector.connector_id, reference.pages, index)
-        entries = contents_entries(connector.connector_id, reference.pages, matches)
+        matches, entries = lookup_identifier(connector.connector_id, reference.pages, index)
         evidence = {"drawing": reference.drawing, "sheet": reference.sheet, "revision": reference.revision,
                     "digest": reference.digest, "pages": sorted({p for entry in entries for p in entry["pages"]}),
                     "entries": entries}

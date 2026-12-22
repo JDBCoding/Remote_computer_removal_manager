@@ -4,7 +4,14 @@
   <h1>{% if editing %}Edit{% else %}Add{% endif %} Connector</h1>
   <form method="post" class="rm-part-form">
     {% csrf_token %}
-    <section class="rm-form-panel">{{ form.as_p }}</section>
+    <section class="rm-form-panel">{{ form.as_p }}
+      <div id="hirf-preview" class="alert alert-secondary" role="status" aria-live="polite" data-url="{% url 'connector_hirf_preview' %}">
+        <strong>HIRF reference lookup</strong>
+        <div class="text-muted">Both HIRF references are checked automatically when you leave the Connector ID field. The result is checked again on save.</div>
+        <div id="hirf-preview-result">Enter the connector ID to check both references.</div>
+        <noscript>The reference check will run when you save.</noscript>
+      </div>
+    </section>
     <section class="rm-form-panel">
       <h2>Drawing References</h2>{{ drawings.management_form }}{{ drawings.non_form_errors }}
       <div id="drawings-rows">{% for item in drawings %}<div class="rm-requirement-editor">{{ item.as_p }}</div>{% endfor %}</div>
@@ -12,7 +19,7 @@
       <button type="button" data-add="drawings" class="btn btn-secondary">+ Add Drawing Reference</button>
     </section>
     <section class="rm-form-panel">
-      <h2>Installation Requirements</h2>{% for req in automatic_requirements %}<p><strong>HIRF (automatic)</strong> — {{ req.note }}. Administrator review is required to remove an automatically generated requirement.</p>{% endfor %}{{ requirements.management_form }}{{ requirements.non_form_errors }}
+      <h2>Installation Requirements</h2><p class="text-muted">HIRF is populated automatically from the reference lookup; add other requirements below.</p>{% for req in automatic_requirements %}<p><strong>HIRF (automatic)</strong> — {{ req.note }}. Administrator review is required to remove an automatically generated requirement.</p>{% endfor %}{{ requirements.management_form }}{{ requirements.non_form_errors }}
       <div id="requirements-rows">{% for item in requirements %}<div class="rm-requirement-editor">{{ item.as_p }}</div>{% endfor %}</div>
       <template id="requirements-empty"><div class="rm-requirement-editor">{{ requirements.empty_form.as_p }}</div></template>
       <button type="button" data-add="requirements" class="btn btn-secondary">+ Add Requirement</button>
@@ -21,6 +28,73 @@
   </form>
 </section>
 <script>
+(() => {
+  const identifier = document.getElementById("id_connector_id");
+  const category = document.getElementById("id_coordinate_system");
+  const panel = document.getElementById("hirf-preview");
+  const result = document.getElementById("hirf-preview-result");
+  if (!identifier || !category || !panel || !result) return;
+  const idRow = identifier.closest("p");
+  if (idRow) idRow.insertAdjacentElement("afterend", panel);
+  let active = null;
+  let lastKey = null;
+  function reset() {
+    if (active) active.abort();
+    active = null;
+    lastKey = null;
+    result.textContent = identifier.value.trim() ? "Leave the connector ID field to check the references." : "Enter the connector ID to check both references.";
+  }
+  async function lookup() {
+    const id = identifier.value.trim().toUpperCase();
+    const assigned = category.value;
+    if (!id) { reset(); return; }
+    const key = JSON.stringify([id, assigned]);
+    if (key === lastKey) return;
+    if (active) active.abort();
+    const request = new AbortController();
+    active = request;
+    lastKey = key;
+    result.textContent = "Checking both HIRF references…";
+    try {
+      const params = new URLSearchParams({connector_id: id, coordinate_system: assigned});
+      const response = await fetch(panel.dataset.url + "?" + params, {signal: request.signal, cache: "no-store"});
+      if (!response.ok) throw new Error("Lookup failed");
+      const data = await response.json();
+      if (active !== request) return;
+      const entries = Object.entries(data.references);
+      const matched = entries.filter(([, ref]) => ref.state === "matched");
+      const incomplete = entries.some(([, ref]) => ["unavailable", "unresolved"].includes(ref.state));
+      result.replaceChildren();
+      for (const [type, ref] of matched) {
+        const heading = document.createElement("div");
+        heading.textContent = (type === "boom" ? "Boom" : "Airplane") + " — " + ref.drawing + " SHT " + ref.sheet + " REV " + ref.revision;
+        result.appendChild(heading);
+        for (const entry of ref.entries) {
+          const line = document.createElement("div");
+          line.textContent = entry.section + " " + entry.label;
+          result.appendChild(line);
+        }
+      }
+      const status = document.createElement("div");
+      if (matched.length === 2) status.textContent = "Match in both references — administrator review required.";
+      else if (assigned && matched.length && matched[0][0] !== assigned) status.textContent = "Match in the opposite reference — administrator review required.";
+      else if (incomplete) status.textContent = "Reference check incomplete or unresolved.";
+      else if (!matched.length) status.textContent = "No matching reference entry found.";
+      else if (!assigned) status.textContent = "Select Boom or Airplane to check the assigned category.";
+      else status.textContent = "Reference heading will be recorded on save.";
+      result.appendChild(status);
+    } catch (error) {
+      if (active !== request || error.name === "AbortError") return;
+      lastKey = null;
+      result.textContent = "Lookup unavailable. The reference check will run again on save.";
+    }
+  }
+  identifier.addEventListener("input", reset);
+  identifier.addEventListener("blur", lookup);
+  category.addEventListener("change", lookup);
+  if (identifier.value.trim()) lookup();
+})();
+
 document.querySelectorAll("[data-add]").forEach(button => button.addEventListener("click", () => {
   const prefix = button.dataset.add;
   const count = document.getElementById("id_" + prefix + "-TOTAL_FORMS");
@@ -31,3 +105,4 @@ document.querySelectorAll("[data-add]").forEach(button => button.addEventListene
 }));
 </script>
 {% endblock %}
+

@@ -49,6 +49,8 @@ def local_secret():
 
 
 SECRET_KEY = local_secret()
+# Optional approved BAC specification URL with a {spec} placeholder. Blank disables links.
+RM_BAC_URL_TEMPLATE = os.getenv("RM_BAC_URL_TEMPLATE", "")
 # Enable only after the local administrator has validated the specific boom
 # transform, units, and signed axis directions against applicable source data.
 RM_BOOM_CONVERSION_VALIDATED = os.getenv("RM_BOOM_CONVERSION_VALIDATED") == "1"
@@ -184,3 +186,4 @@ LOGGING = {
         },
     },
 }
+

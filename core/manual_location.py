@@ -1,10 +1,19 @@
 """Manual IVT bounding-box entry; independent of XML source metadata."""
 from decimal import Decimal, InvalidOperation
+import re
 from django import forms
 from .location_names import coordinate_tuple
 
 AXES = ("sta", "bl", "wl")
 LIMITS = tuple(f"{axis}_{end}" for axis in AXES for end in ("min", "max"))
+
+
+def parse_xyz_extents(text):
+    """IVT order: X min, X max, Y min, Y max, Z min, Z max."""
+    tokens = [token.strip() for token in text.split(",")]
+    if len(tokens) != 6 or any(not re.fullmatch(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", token) for token in tokens):
+        raise ValueError("Paste exactly six comma-separated numeric XYZ extents in IVT order.")
+    return dict(zip(LIMITS, tokens))
 
 
 def calculate_limits(values, source_frame, target_frame):
@@ -62,13 +71,17 @@ class LimitsModelForm(forms.ModelForm):
         self.fields["limits_frame"] = forms.ChoiceField(
             choices=[("airplane", "AIRPLANE / TRUE XYZ"), ("boom", "BOOM STA/BL/WL")],
             required=False, initial=saved.get("source_frame", "airplane"))
+        self.fields["xyz_extents"] = forms.CharField(
+            required=False, max_length=300,
+            initial=", ".join(saved["limits"][key] for key in LIMITS) if saved else "",
+            widget=forms.TextInput(attrs={"class": "form-control", "placeholder": "X MIN, X MAX, Y MIN, Y MAX, Z MIN, Z MAX", "autocomplete": "off"}))
         for key in LIMITS:
             self.fields[key] = forms.CharField(required=False, max_length=40,
                 initial=saved.get("limits", {}).get(key, ""),
                 widget=forms.TextInput(attrs={"inputmode": "decimal"}))
         if self.coordinates_locked or self.instance.xml_imported:
             # Imported source records retain their existing correction workflow.
-            for key in ("location_method", "limits_frame", *LIMITS):
+            for key in ("location_method", "limits_frame", "xyz_extents", *LIMITS):
                 self.fields[key].disabled = True
         elif self.is_bound and self.data.get(self.add_prefix("location_method")) == "limits":
             for axis in AXES:
@@ -81,7 +94,11 @@ class LimitsModelForm(forms.ModelForm):
         method = data.get("location_method")
         if method == "limits":
             try:
-                point, metadata = calculate_limits(data, data.get("limits_frame"), data.get("coordinate_system"))
+                # Old clients can still submit six separate values; a submitted
+                # paste field is authoritative, even when empty or malformed.
+                values = (parse_xyz_extents(data.get("xyz_extents", ""))
+                          if self.add_prefix("xyz_extents") in self.data else data)
+                point, metadata = calculate_limits(values, data.get("limits_frame"), data.get("coordinate_system"))
             except ValueError as exc:
                 raise forms.ValidationError(str(exc))
             for axis, value in zip(AXES, point):

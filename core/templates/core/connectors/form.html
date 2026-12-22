@@ -166,45 +166,8 @@ document.querySelectorAll("[data-add]").forEach(button => button.addEventListene
   count.value = index + 1;
 }));
 </script>
-<script>
-document.querySelectorAll("[data-ivt-entry]").forEach(panel => {
-  const form = panel.closest("form");
-  const prefix = panel.dataset.prefix.slice(0, -3);
-  const field = name => form.elements.namedItem(prefix + name);
-  const mode = field("location_method"), source = field("limits_frame"), target = field("coordinate_system");
-  const limits = panel.querySelector("[data-ivt-limits]"), preview = panel.querySelector("[data-ivt-preview]");
-  const axes = ["sta", "bl", "wl"];
-  function update() {
-    const active = mode.value === "limits";
-    limits.hidden = !active;
-    axes.forEach(axis => { field(axis).readOnly = active; field(axis).required = !active && field(axis).dataset.wasRequired === "true"; });
-    if (!active) return;
-    const pairs = axes.map(axis => ["min", "max"].map(end => field(axis + "_" + end).value.trim()));
-    if (pairs.some(pair => pair.some(v => !v || !Number.isFinite(Number(v))) || Number(pair[0]) > Number(pair[1]))) {
-      preview.textContent = "ENTER SIX VALID LIMITS.";
-      return;
-    }
-    if (!target.value || (source.value === "boom" && target.value === "airplane")) {
-      preview.textContent = "SELECT COMPATIBLE COORDINATE SYSTEMS.";
-      return;
-    }
-    let [x,y,z] = pairs.map(pair => (Number(pair[0]) + Number(pair[1])) / 2);
-    if (source.value === "airplane" && target.value === "boom") {
-      const dx=x-1652.41655, dz=z-136.04685;
-      x=0.97806976*dx+0.20827758*dz;
-      z=-0.20827758*dx+0.97806976*dz;
-    }
-    const point=[x,y,z].map(v=>v.toFixed(3));
-    axes.forEach((axis,i)=>{field(axis).value=point[i];});
-    preview.textContent="CALCULATED CENTER: "+point.join(" / ")+" (SERVER RECHECKS ON SAVE)";
-  }
-  axes.forEach(axis => {field(axis).dataset.wasRequired=String(field(axis).required);});
-  panel.addEventListener("input",update);
-  panel.addEventListener("change",update);
-  target.addEventListener("change",update);
-  update();
-});
-</script>
+{% include "core/ivt_entry_script.html" %}
+
 {% endblock %}
 
 

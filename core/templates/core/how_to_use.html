@@ -94,7 +94,8 @@
     <p>Removal Manager searches the two uploaded HIRF references for the connector ID. When a coordinate system is selected, its reference is checked first and the other is searched as a cross-check. The lookup runs when you leave the Connector ID field, when you change the coordinate system, and again on save. XML import and administrator refresh also run the lookup.</p>
     <ul>
       <li><strong>Match in the assigned reference:</strong> the complete section number and heading are recorded as the automatic HIRF requirement, with the source drawing reference displayed. Revision history, unrelated mentions and test procedure text are not copied into the note.</li>
-      <li><strong>Match in the opposite reference or both:</strong> the connector is flagged for administrator review. Its classification and coordinates are not silently changed.</li>
+      <li><strong>Match in both references:</strong> both drawing references and their sections are recorded and displayed. A double hit alone does not require administrator review.</li>
+      <li><strong>Match only in the opposite reference, or ambiguous D/DM aliases:</strong> the connector is flagged for administrator review. Its classification and coordinates are not silently changed.</li>
       <li><strong>No matching section in either reference:</strong> the result is shown as no matching reference entry found. If a previous requirement no longer matches, it is retained for review.</li>
       <li><strong>Missing reference or unresolved text:</strong> the check is incomplete; review the approved reference before relying on the result.</li>
     </ul>
@@ -224,7 +225,7 @@
     <ol>
       <li>In <strong>Admin &gt; HIRF references</strong>, choose <strong>Upload / replace HIRF reference</strong>. Select Boom or Airplane, enter the approved drawing, sheet and revision, confirm the source and upload a searchable PDF. Store both references.</li>
       <li>A successful replacement rechecks all connectors against both references. To re-extract the stored PDF text and update the automatic requirements for existing connectors without importing them again, choose <strong>Refresh connector HIRF requirements</strong>.</li>
-      <li>In <strong>Admin &gt; Connectors</strong>, filter HIRF status by Administrator review or Check incomplete. Review the stored evidence and both document results. Cross-document mismatches and double hits require review; no coordinate or classification change is made automatically.</li>
+      <li>In <strong>Admin &gt; Connectors</strong>, filter HIRF status by Administrator review or Check incomplete. Review the stored evidence and both document results. Opposite-only matches and ambiguous aliases require review; no coordinate or classification change is made automatically.</li>
       <li>If a previous match disappears, the existing requirement is retained for review. Verify the approved sources before correcting the record or resolving the flag. If a reference is unavailable or the text is unresolved, do not treat the result as confirmed.</li>
     </ol>
     <p>The reference check identifies section headings, not engineering approval or inspection buyoff.</p>

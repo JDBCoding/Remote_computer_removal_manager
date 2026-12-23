@@ -108,6 +108,24 @@ class InstallationWorksheetTests(TestCase):
         self.assertNotContains(response, "TEST-REFERENCE")
         self.assertContains(response, "HIRF reference requires review")
 
+    def test_double_hit_shows_both_reference_candidates(self):
+        from .hirf import replace_reference
+
+        params = dict(sheet="1", revision="A", filename="test.pdf", raw=b"synthetic")
+        replace_reference(**params, coordinate_system="airplane", drawing="TEST-AIRPLANE",
+                          pages=["1.2.3 DEMO-CONNECTOR (Synthetic) ....... 10"])
+        replace_reference(**params, coordinate_system="boom", drawing="TEST-BOOM",
+                          pages=["1.2.4 DEMO-CONNECTOR (Synthetic) ....... 11"])
+        DataCollectTemplate.objects.create(requirement_type="HIRF", active=True,
+                                           format_reference="Synthetic", field_labels="PASS/FAIL")
+        response = self.preview()
+        self.assertContains(response, "TEST-AIRPLANE")
+        self.assertContains(response, "TEST-BOOM")
+        self.assertContains(response, "1.2.3")
+        self.assertContains(response, "1.2.4")
+        self.assertNotContains(response, "HIRF reference requires review")
+        self.assertContains(response, "PASS/FAIL", count=1)
+
     def test_no_requirements_is_not_a_complete_worksheet(self):
         self.part.requirements.all().delete()
         response = self.preview()

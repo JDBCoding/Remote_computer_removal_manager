@@ -10,7 +10,7 @@ class NewFeatureHelpTests(TestCase):
             self.assertContains(response, f'id="{section}"', count=1)
             self.assertContains(response, f'href="#{section}"', count=1)
         for text in ("XML-imported locations", "when you leave the Connector ID field",
-                     "Match in the opposite reference or both", "Copy flag notes exactly",
+                     "Match in both references", "Copy flag notes exactly",
                      "BAC1234-12", "Locate in IVT", "M/W part number"):
             self.assertContains(response, text)
         self.assertNotContains(response, reverse("admin:core_connector_import_xml"))

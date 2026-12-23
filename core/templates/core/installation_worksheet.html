@@ -113,6 +113,9 @@ body input[type="file"], body .rm-preserve-case, body .rm-preserve-case * {
 {% if requirement.hirf_reference %}
 <p class="empty-note"><strong>Reference candidate:</strong> {{ requirement.hirf_reference.drawing }} · Sheet {{ requirement.hirf_reference.sheet }} · Rev {{ requirement.hirf_reference.revision }}</p>
 {% endif %}
+{% for category, reference in requirement.hirf_other_references %}
+<p class="empty-note"><strong>{{ category|title }} reference also matched:</strong> {{ reference.drawing }} · Sheet {{ reference.sheet }} · Rev {{ reference.revision }} · Section: {% for entry in reference.entries %}{{ entry.section }}{% if not forloop.last %}, {% endif %}{% endfor %}. Confirm applicability against approved sources.</p>
+{% endfor %}
 {% for entry in requirement.hirf_sections %}
 <div class="hirf-group"><p class="empty-note"><strong>Test section:</strong> {{ entry.section }}</p>
 <div class="collect-grid">{% for label in requirement.labels %}<div class="collect-field"><span class="collect-label">{{ label }}</span><span class="collect-blank"></span></div>{% endfor %}</div></div>

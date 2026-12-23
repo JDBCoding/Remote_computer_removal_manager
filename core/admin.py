@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 from django.urls import path, reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from .admin_xml import xml_import_view
 from .location_names import refresh_location_names
 from .feedback import feedback_configuration, send_feedback_email, DeliveryUncertain
@@ -171,9 +171,26 @@ class ConnectorAdmin(admin.ModelAdmin):
     list_display = ("connector_id", "mating_part_number", "coordinate_system", "hirf_status", "deletion_flagged_at")
     list_filter = ("coordinate_system", "deletion_flagged_at", "hirf_status")
     search_fields = ("connector_id", "mating_part_number", "drawing_refs__dwg")
-    readonly_fields = ("deletion_flagged_at", "deletion_reason", "hirf_status", "hirf_evidence")
+    readonly_fields = ("deletion_flagged_at", "deletion_reason", "hirf_status", "hirf_reference_results")
     inlines = [ConnectorDrawingInline, ConnectorRequirementInline]
     actions = ["dismiss_deletion_flags", "review_keep_hirf"]
+
+    @admin.display(description="HIRF reference results")
+    def hirf_reference_results(self, obj):
+        if not obj or not obj.hirf_evidence.get("references"):
+            return "No reference search results recorded."
+        results = format_html_join("", "<div><strong>{}</strong>: {} — {} {}</div>", (
+            (category.title(), result.get("state", "").replace("_", " ").title(),
+             f"{result['drawing']} SHT {result.get('sheet', '')} REV {result.get('revision', '')}"
+             if result.get("drawing") else "",
+             "Section: " + ", ".join(entry["section"] for entry in result.get("entries", []))
+             if result.get("entries") else "")
+            for category, result in obj.hirf_evidence["references"].items()
+        ))
+        reason = obj.hirf_evidence.get("review_reason")
+        if reason:
+            return format_html("{}<p><strong>Review:</strong> {}</p>", results, reason.replace("_", " ").title())
+        return results
 
     def save_related(self, request, form, formsets, change):
         super().save_related(request, form, formsets, change)

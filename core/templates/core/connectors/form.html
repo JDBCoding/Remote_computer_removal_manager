@@ -75,7 +75,7 @@
 <p class="text-muted">Copy flag notes exactly as written on the applicable PL drawing.</p>
       <p class="text-muted">HIRF is populated automatically from the reference lookup; add other requirements below.</p>
       {% for req in automatic_requirements %}
-      <div class="rm-requirement-editor"><strong>HIRF (automatic)</strong> — {% for entry in req.connector.hirf_evidence.entries %}{{ entry.section }}{% if not forloop.last %}, {% endif %}{% empty %}Reference requires administrator review.{% endfor %}<p class="text-muted">Administrator review is required to remove an automatically generated requirement.</p></div>
+      <div class="rm-requirement-editor"><strong>HIRF (automatic)</strong> — {% if req.connector.hirf_evidence.both_documents %}{{ req.note|linebreaksbr }}{% else %}{% for entry in req.connector.hirf_evidence.entries %}{{ entry.section }}{% if not forloop.last %}, {% endif %}{% empty %}Reference requires administrator review.{% endfor %}{% endif %}<p class="text-muted">Administrator review is required to remove an automatically generated requirement.</p></div>
       {% endfor %}
       {{ requirements.management_form }}
       {% if requirements.non_form_errors %}<div class="alert alert-danger" role="alert">{{ requirements.non_form_errors }}</div>{% endif %}
@@ -138,9 +138,9 @@
         }
       }
       const status = document.createElement("div");
-      if (matched.length === 2) status.textContent = "Match in both references — administrator review required.";
+      if (matched.some(([, ref]) => ref.prefix_ambiguity)) status.textContent = "D and DM aliases match different sections — administrator review required.";
+      else if (matched.length === 2) status.textContent = "Matches in both references — both will be recorded on save.";
       else if (assigned && matched.length && matched[0][0] !== assigned) status.textContent = "Match in the opposite reference — administrator review required.";
-      else if (matched.some(([, ref]) => ref.prefix_ambiguity)) status.textContent = "D and DM aliases match different sections — administrator review required.";
       else if (incomplete) status.textContent = "Reference check incomplete or unresolved.";
       else if (!matched.length) status.textContent = "No matching reference entry found.";
       else if (!assigned) status.textContent = "Select Boom or Airplane to check the assigned category.";

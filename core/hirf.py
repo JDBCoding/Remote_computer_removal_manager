@@ -158,6 +158,8 @@ def sync_hirf(connector, reference=None, index=None, references=None):
     results = cross_reference_matches(connector.connector_id, connector.coordinate_system, references)
     if reference is None:
         reference = HIRFReference.objects.defer("pdf_data").filter(pk=connector.coordinate_system).first()
+    both_documents = all(results.get(category, {}).get("state") == "matched"
+                         for category in ("airplane", "boom"))
     current = list(connector.requirements.filter(requirement_type="HIRF"))
     previous = connector.hirf_status
     evidence = {}
@@ -171,6 +173,12 @@ def sync_hirf(connector, reference=None, index=None, references=None):
         if entries:
             status = "found"
             note = "\n".join(entry["section"] for entry in entries)
+            if both_documents:
+                note = "\n".join(
+                    f"{category.upper()}: {result['drawing']} SHT {result['sheet']} REV {result['revision']} — "
+                    + ", ".join(entry["section"] for entry in result["entries"])
+                    for category, result in results.items()
+                )
             if not any(req.automatic for req in current):
                 connector.requirements.create(requirement_type="HIRF", note=note, automatic=True)
             else:
@@ -184,9 +192,10 @@ def sync_hirf(connector, reference=None, index=None, references=None):
     evidence["references"] = results
     opposite = next((result for category, result in results.items()
                      if category != connector.coordinate_system), {})
-    if opposite.get("state") == "matched":
-        evidence["review_reason"] = ("both_documents" if results[connector.coordinate_system]["state"] == "matched"
-                                     else "classification_mismatch")
+    if both_documents:
+        evidence["both_documents"] = True
+    if opposite.get("state") == "matched" and not both_documents:
+        evidence["review_reason"] = "classification_mismatch"
         status = "review"
     elif any(prefix_ambiguity(result["entries"]) for result in results.values()):
         evidence["review_reason"] = "prefix_ambiguity"

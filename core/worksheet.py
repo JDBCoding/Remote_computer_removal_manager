@@ -33,6 +33,11 @@ def render_installation_worksheet(request, log, rows):
                 "hirf": hirf,
                 "hirf_sections": sections,
                 "hirf_reference": evidence if verified else {},
+                "hirf_other_references": [
+                    (category, result) for category, result in evidence.get("references", {}).items()
+                    if verified and evidence.get("both_documents") and result["state"] == "matched"
+                    and category.casefold() != row.get("coordinate_system", "").casefold()
+                ],
                 "hirf_review": hirf and not verified,
                 "format_reference": template.format_reference if template else "",
                 "labels": template.labels if active else [],

@@ -208,8 +208,9 @@ class ConnectorTests(TestCase):
                           pages=["1.2.4 TEST-C01 (Other example) ....... 11"])
         c.refresh_from_db()
         self.assertEqual(c.coordinate_system, "boom")
-        self.assertEqual(c.hirf_evidence["review_reason"], "both_documents")
-        self.assertEqual(c.hirf_status, "review")
+        self.assertTrue(c.hirf_evidence["both_documents"])
+        self.assertNotIn("review_reason", c.hirf_evidence)
+        self.assertEqual(c.hirf_status, "found")
 
     def test_contents_labels_exact_and_deduplicated(self):
         pages = [

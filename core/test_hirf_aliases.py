@@ -63,8 +63,24 @@ class HirfAliasWorkflowTests(TestCase):
         replace_reference(**params, coordinate_system="boom",
                           pages=["1.2.4 D9876Q (Synthetic) ....... 11"])
         connector.refresh_from_db()
-        self.assertEqual(connector.hirf_status, "review")
-        self.assertEqual(connector.hirf_evidence["review_reason"], "both_documents")
+        self.assertEqual(connector.hirf_status, "found")
+        self.assertTrue(connector.hirf_evidence["both_documents"])
+        self.assertNotIn("review_reason", connector.hirf_evidence)
+        req = connector.requirements.get(automatic=True)
+        self.assertIn("AIRPLANE:", req.note)
+        self.assertIn("BOOM:", req.note)
+        detail = self.client.get(reverse("connector_home"), {"connector": str(connector.pk)})
+        self.assertContains(detail, "Airplane:")
+        self.assertContains(detail, "Boom:")
+        self.assertContains(detail, "1.2.3")
+        self.assertContains(detail, "1.2.4")
+        self.assertNotContains(detail, "Administrator review required.")
+        from django.contrib.auth import get_user_model
+        self.client.force_login(get_user_model().objects.create_superuser("test-admin", password="test-password"))
+        admin_detail = self.client.get(reverse("admin:core_connector_change", args=[connector.pk]))
+        self.assertContains(admin_detail, "HIRF reference results")
+        self.assertContains(admin_detail, "1.2.3")
+        self.assertContains(admin_detail, "1.2.4")
         self.assertEqual(connector.connector_id, "D9876Q")
         self.assertEqual(connector.coordinate_system, "airplane")
         replace_reference(**params, coordinate_system="airplane",
@@ -91,7 +107,7 @@ class HirfAliasWorkflowTests(TestCase):
             HIRFReference.objects.create(coordinate_system=category, drawing="TEST",
                 sheet="1", revision="A", filename="test.pdf", digest="synthetic",
                 pdf_data=b"synthetic", pages=pages)
-        cases = [("D9876Q", "found"), ("DM4321A", "review"),
+        cases = [("D9876Q", "found"), ("DM4321A", "found"),
                  ("D2222A", "review"), ("DM3333A", "review"),
                  ("D9876QX", "not_confirmed")]
         for identifier, _ in cases:
@@ -106,8 +122,19 @@ class HirfAliasWorkflowTests(TestCase):
             self.assertEqual(connector.coordinate_system, "airplane")
         connector = Connector.objects.get(connector_id="D9876Q")
         self.assertEqual(connector.requirements.get(automatic=True).note, "1.2.3")
-        self.assertEqual(Connector.objects.get(connector_id="DM4321A").hirf_evidence["review_reason"],
-                         "both_documents")
+        both = Connector.objects.get(connector_id="DM4321A")
+        self.assertTrue(both.hirf_evidence["both_documents"])
+        self.assertNotIn("review_reason", both.hirf_evidence)
+        # Recreate an old persisted review flag and verify the new migration resolves it.
+        both.hirf_evidence["review_reason"] = "both_documents"
+        both.hirf_status = "review"
+        both.save(update_fields=["hirf_status", "hirf_evidence"])
+        migrate = import_module("core.migrations.0019_revalidate_hirf_double_hits").revalidate_double_hits
+        migrate(apps, SimpleNamespace(connection=connection))
+        both.refresh_from_db()
+        self.assertEqual(both.hirf_status, "found")
+        self.assertNotIn("review_reason", both.hirf_evidence)
+        self.assertEqual(both.requirements.filter(automatic=True).count(), 1)
         self.assertEqual(Connector.objects.get(connector_id="D2222A").hirf_evidence["review_reason"],
                          "prefix_ambiguity")
         self.assertEqual(Connector.objects.get(connector_id="DM3333A").hirf_evidence["review_reason"],

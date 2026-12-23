@@ -15,7 +15,7 @@ MAX_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 12_000_000
 KINDS = {
     "part": 7, "nomenclature": 7, "drawing": 6, "flag_id": 8,
-    "flag_definition": 6, "effectivity": 6, "general": 6,
+    "flag_definition": 6, "effectivity": 6, "general": 6, "pl": 6, "area": 11,
 }
 
 
@@ -29,8 +29,12 @@ def extract_text(data, kind, executable):
             if original.format != "PNG" or original.width * original.height > MAX_PIXELS:
                 raise ValueError("Only PNG crops up to 12 megapixels are supported.")
             image = ImageOps.autocontrast(ImageOps.grayscale(original))
-            if image.height < 80 and image.width * image.height * 4 <= MAX_PIXELS:
-                image = image.resize((image.width * 2, image.height * 2), Image.Resampling.LANCZOS)
+            # Enlarge small crops without exceeding the pixel budget.
+            factor = min(3, max(1, 160 / image.height), (MAX_PIXELS / (image.width * image.height)) ** 0.5)
+            if factor > 1.1:
+                image = image.resize((int(image.width * factor), int(image.height * factor)), Image.Resampling.LANCZOS)
+            if sum(image.histogram()[:128]) > image.width * image.height * 0.65:
+                image = ImageOps.invert(image)
             image = ImageOps.expand(image, border=10, fill=255)
             output = io.BytesIO()
             image.save(output, format="PNG")

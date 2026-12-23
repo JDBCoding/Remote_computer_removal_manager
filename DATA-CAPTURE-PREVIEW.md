@@ -17,7 +17,15 @@ If Tesseract is not on PATH, point to the approved installation, e.g.:
 
 Open http://127.0.0.1:8765/ on the same computer. Keep the test session separate from the shop app. Use fictional data until local handling and retention are approved.
 
-## Quick test
+## Automatic capture (default)
+
+Paste text or an image into the blue area. Images automatically run full-image local OCR; text bypasses OCR. Suggestions go straight to the draft, unreviewed, including unmatched notes and uncertain identifiers. Use the evidence controls to correct or remove them. Enable Review suggestions before adding to use the previous selection dialog. Crop manually if full-image OCR misses a region.
+
+Optionally start with `--catalog-db "C:\\approved-test\\snapshot.sqlite3"` in addition to your usual arguments. Use only an approved, closed, consistent local database snapshot, not the live or network database. The preview reads part identifiers and descriptions from core_part, in memory, with SQLite read-only immutable mode. It does not train Tesseract, modify the database, upload the catalog, or establish part applicability. The catalog only supplies exact identifier matches and description hints. Do not commit the snapshot.
+
+## Optional review-first test
+
+Enable Review suggestions before adding before following these steps.
 
 1. Copy the text `15,16,17A`. Click the blue paste area and press Ctrl+V. Review the callouts and choose **Add selected to draft**.
 2. Copy this whole sample and paste it into the same area.

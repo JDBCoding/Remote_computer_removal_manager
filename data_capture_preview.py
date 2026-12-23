@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import shutil
+import sqlite3
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -45,15 +46,36 @@ def extract_text(data, kind, executable):
     return result.stdout.decode("utf-8", errors="replace").strip()
 
 
+def load_catalog(path):
+    """Read only identifiers and descriptions from a closed, approved snapshot."""
+    if not path:
+        return {}
+    source = Path(path).resolve(strict=True)
+    if not source.is_file():
+        raise ValueError("Catalog must be a local database snapshot file.")
+    with sqlite3.connect(source.as_uri() + "?mode=ro&immutable=1", uri=True) as conn:
+        return {str(pn).strip().upper(): str(desc or "") for pn, desc in
+                conn.execute("SELECT part_number, description FROM core_part")
+                if pn}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--tesseract", default=os.getenv("TESSERACT_CMD") or shutil.which("tesseract"))
+    parser.add_argument("--catalog-db", help="Optional approved, closed local database snapshot (read only).")
     args = parser.parse_args()
     if not args.tesseract:
         parser.error("Tesseract is not available. Install an approved local version or specify --tesseract.")
     token = secrets.token_urlsafe(32)
     page = Path(__file__).with_name("data_capture_preview.html").read_text(encoding="utf-8").replace("__CAPTURE_TOKEN__", token)
+    try:
+        catalog = load_catalog(args.catalog_db)
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        parser.error(f"Cannot read catalog snapshot: {exc}")
+    # Escape HTML-significant characters before embedding JSON in a script.
+    encoded = json.dumps(catalog, ensure_ascii=True).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    page = page.replace("__CAPTURE_CATALOG__", encoded)
     origin = f"http://127.0.0.1:{args.port}"
 
     class Handler(BaseHTTPRequestHandler):

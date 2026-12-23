@@ -1,10 +1,13 @@
 import io
 import shutil
+import sqlite3
+import tempfile
+from pathlib import Path
 import unittest
 
 from PIL import Image, ImageDraw, ImageFont
 
-from data_capture_preview import extract_text
+from data_capture_preview import extract_text, load_catalog
 
 
 def example(text):
@@ -20,6 +23,17 @@ def example(text):
 
 
 class CaptureTests(unittest.TestCase):
+    def test_catalog_snapshot(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "snapshot.sqlite3"
+            with sqlite3.connect(path) as conn:
+                conn.execute("CREATE TABLE core_part (part_number TEXT, description TEXT)")
+                conn.execute("INSERT INTO core_part VALUES ('test-123', 'SAMPLE ITEM')")
+            before = path.read_bytes()
+            self.assertEqual(load_catalog(path), {"TEST-123": "SAMPLE ITEM"})
+            self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(load_catalog(None), {})
+
     def test_invalid_kind(self):
         with self.assertRaises(ValueError):
             extract_text(example("TEST"), "unsupported", "not-used")

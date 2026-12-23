@@ -12,8 +12,8 @@ pre{max-height:180px;overflow:auto;background:#f2f5f8;padding:8px}summary{cursor
 #pasteZone:focus{outline:2px solid #3974a3}#stage{max-height:48vh}
 </style></head><body>
 <header><div><h1>Data Capture</h1><small>Removal Manager / local research workspace</small></div><strong>EXPERIMENTAL</strong></header>
-<main><section><h2>Source capture</h2><div tabindex="0" id="pasteZone"><strong>Ctrl + V · Paste PL text or a snippet</strong><br><small>Copy several FL rows at once. For images, drag a box to read.</small></div>
-<div class="toolbar"><label>ACTIVE DRAWING / PL <select id="scope"><option value="1">REFERENCE 1</option></select></label><button id="newScope">+ ANOTHER DRAWING / PL</button></div><p class="muted">CAPTURES GO INTO THE ACTIVE REFERENCE AUTOMATICALLY. SWITCH REFERENCES WHEN WORKING FROM A DIFFERENT DRAWING / PL PAIR. VERIFY THE ASSOCIATION.</p><div class="toolbar"><label>Capture type <select id="kind"><option value="part">Part number</option><option value="nomenclature">Nomenclature</option><option value="drawing">Drawing information</option><option value="flag_id">Flag note ID</option><option value="flag_definition">Flag note definition</option><option value="effectivity">Effectivity</option><option value="general">General text</option><option value="pl">PL reference</option><option value="area">Scan area for suggestions</option></select></label><button id="read" class="primary" disabled>Read selection</button><button id="reset" type="button">Clear session</button></div>
+<main><section><h2>Source capture</h2><div tabindex="0" id="pasteZone"><strong>Ctrl + V · Paste PL text or a snippet</strong><br><small>Paste once. Text or image is scanned automatically and suggestions appear in the draft.</small></div>
+<p id="catalogStatus" class="muted"></p><label><input type="checkbox" id="reviewFirst"> Review suggestions before adding (optional)</label><div class="toolbar"><label>ACTIVE DRAWING / PL <select id="scope"><option value="1">REFERENCE 1</option></select></label><button id="newScope">+ ANOTHER DRAWING / PL</button></div><p class="muted">CAPTURES GO INTO THE ACTIVE REFERENCE AUTOMATICALLY. SWITCH REFERENCES WHEN WORKING FROM A DIFFERENT DRAWING / PL PAIR. VERIFY THE ASSOCIATION.</p><div class="toolbar"><label>Capture type <select id="kind"><option value="part">Part number</option><option value="nomenclature">Nomenclature</option><option value="drawing">Drawing information</option><option value="flag_id">Flag note ID</option><option value="flag_definition">Flag note definition</option><option value="effectivity">Effectivity</option><option value="general">General text</option><option value="pl">PL reference</option><option value="area">Scan area for suggestions</option></select></label><button id="read" class="primary" disabled>Read selection</button><button id="reset" type="button">Clear session</button></div>
 <div class="toolbar"><label><input type="checkbox" id="auto" checked> Auto-read selection</label><label>Zoom <select id="zoom"><option value="fit">Fit</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></label><button id="manual">Add manual result</button></div><p class="muted">Keys 1–9 select capture types when not editing. Use scrollbars to pan. Choose the active drawing / PL once, then capture its information in any order.</p><div id="captureList"></div><div id="stage"><span id="placeholder">Paste your first snippet.</span><canvas id="canvas" hidden></canvas></div>
 <p id="status" role="status" class="muted"></p><p class="muted">Images stay in this window and only selected image crops go to the local OCR process. Nothing is stored in the database. This preview does not determine applicability.</p></section>
 <section><h2>Live part record — draft</h2><div id="metrics" class="metric"></div><div id="draft" aria-live="polite"></div><h2 style="margin-top:20px">Extracted information &amp; evidence</h2><p class="muted">Compare each result with its source. Correct OCR errors manually. Conflicting values remain separate. Open any result to correct it, change its drawing / PL association or review its evidence. Flag associations are candidates only.</p><div id="results"></div><p class="warn">Research aid only — verify all information against current approved engineering.</p></section></main>
@@ -28,6 +28,7 @@ pre{max-height:180px;overflow:auto;background:#f2f5f8;padding:8px}summary{cursor
 
 'use strict';
 const $=id=>document.getElementById(id), token='__CAPTURE_TOKEN__', canvas=$('canvas'), ctx=canvas.getContext('2d'), kind=$('kind'), status=$('status'), read=$('read'), placeholder=$('placeholder'), list=$('captureList'), results=$('results');
+const catalog=__CAPTURE_CATALOG__;
 let captures=[], entries=[], active=-1, start=null, rect=null, busy=false, generation=0, scopeCount=1, started=null, reads=0;
 const colors={part:'#2563eb',nomenclature:'#16835b',drawing:'#805ad5',flag_id:'#d97706',flag_definition:'#0891b2',effectivity:'#be185d',pl:'#6b21a8',general:'#64748b',area:'#64748b'};
 function node(tag,txt,cls){const n=document.createElement(tag);if(txt!==undefined)n.textContent=txt;if(cls)n.className=cls;return n;}
@@ -40,12 +41,13 @@ $('zoom').onchange=refresh;window.addEventListener('resize',refresh);
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,textarea,select,[contenteditable]'))return;const i=Number(e.key)-1;if(/^[1-9]$/.test(e.key)&&i<kind.options.length){kind.selectedIndex=i;refresh();e.preventDefault();}});
 document.addEventListener('paste',async e=>{
 if(review.open)return;
+if(busy){e.preventDefault();status.textContent='Scan in progress. Paste again when finished.';return;}
 const text=e.clipboardData?.getData('text/plain');
 if(text?.trim()){
   if(e.target.closest('textarea,input,[contenteditable]'))return;
-  e.preventDefault();preview(text,$('scope').value);return;
+  e.preventDefault();routeCapture(text,$('scope').value);return;
 }
-const item=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/'));if(!item)return;e.preventDefault();const file=item.getAsFile(), current=generation;if(!file)return;try{const bitmap=await createImageBitmap(file);if(current!==generation){bitmap.close();return;}if(bitmap.width*bitmap.height>12000000){bitmap.close();throw Error('Snippet exceeds 12 megapixels.');}startClock();captures.push(bitmap);selectCapture(captures.length-1);status.textContent='Snippet '+captures.length+' added. Draw a selection.';}catch(err){status.textContent=err.message;}});
+const item=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/'));if(!item)return;e.preventDefault();const file=item.getAsFile(), current=generation;if(!file)return;try{const bitmap=await createImageBitmap(file);if(current!==generation){bitmap.close();return;}if(bitmap.width*bitmap.height>12000000){bitmap.close();throw Error('Snippet exceeds 12 megapixels.');}startClock();captures.push(bitmap);selectCapture(captures.length-1);kind.value='area';rect={x:0,y:0,w:bitmap.width,h:bitmap.height};ready();read.click();}catch(err){status.textContent=err.message;}});
 function pt(e){const b=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(canvas.width,(e.clientX-b.left)*canvas.width/b.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-b.top)*canvas.height/b.height))};}
 function update(e){if(!start)return;const p=pt(e);rect={x:Math.floor(Math.min(start.x,p.x)),y:Math.floor(Math.min(start.y,p.y)),w:Math.floor(Math.abs(start.x-p.x)),h:Math.floor(Math.abs(start.y-p.y))};refresh();}
 canvas.addEventListener('pointerdown',e=>{if(active<0||busy||e.button!==0)return;canvas.setPointerCapture(e.pointerId);start=pt(e);rect=null;ready();});
@@ -75,6 +77,10 @@ function candidates(raw){
     pending=null;
   }
   for(const line of lines){
+    const idsFirst=line.replace(/^\s*FLAG\s+NOTES?\s*:\s*/i,'').split(/[,;]+/).map(flagId);
+    if(idsFirst.length>1&&idsFirst.every(Boolean)){
+      flush();for(const id of idsFirst)out.push({type:'flag_id',value:id,id});continue;
+    }
     const m=line.match(marker);
     if(m){
       flush();
@@ -108,6 +114,34 @@ function candidates(raw){
   }
   flush();
   return out;
+}
+// The catalog is an optional local snapshot, not OCR training or engineering authority.
+function catalogMatches(value){
+  const tokens=value.toUpperCase().match(/[A-Z0-9][A-Z0-9-]*/g)||[];
+  return [...new Set(tokens)].filter(t=>Object.prototype.hasOwnProperty.call(catalog,t));
+}
+function routeCapture(raw,scope,photo=null){
+  if($('reviewFirst').checked){preview(raw,scope,photo);return;}
+  startClock();
+  const rows=candidates(raw), number=photo?0:++pasteCount;
+  let added=0;
+  function append(e){
+    if(entries.some(x=>x.kind===e.kind&&x.group===e.group&&x.value.trim()===e.value.trim()&&flagId(x.flag)===flagId(e.flag)))return;
+    addEntry({...e,verified:false,source:-1,...photo,raw,number},true);added++;
+  }
+  for(const row of rows){
+    const e={kind:row.type,label:row.type.replaceAll('_',' '),value:row.value,group:scoped(row.type)?scope:'',flag:row.type==='flag_definition'?row.id||'':''};
+    append(e);
+    // A known identifier inside unassigned text is a candidate only. Never
+    // infer the target part from identifiers mentioned inside note definitions.
+    if(row.type==='general'){
+      for(const id of catalogMatches(row.value)){
+        append({kind:'part',label:'Catalog candidate — verify target',value:id,group:'',flag:''});
+      }
+    }
+  }
+  refresh();renderDraft();
+  status.textContent=added+' new draft suggestions · verify source and associations. No database changes.';
 }
 const review=$('batch');
 let pasteCount=0;
@@ -200,7 +234,7 @@ function renderDraft(){const d=$('draft');d.replaceChildren();const nonempty=ent
 let panel;
 function section(title){panel=node('div',undefined,'record');panel.append(node('h3',title));d.append(panel);}
 function evidence(parent,items){for(const e of items){const btn=node('button',(e.verified?'REVIEWED':'REVIEW')+' '+sourceName(e));btn.onclick=()=>openEvidence(e);parent.append(btn);}}
-function line(label,items,transform=x=>x){const r=node('div',undefined,'draftline'),right=node('div');const values=transform([...new Set(items.map(e=>normalized(e.value)))]);right.append(node('div',values.join(' | ')||'NOT CAPTURED',values.length!==1?'warn':''));evidence(right,items);r.append(node('strong',label),right);panel.append(r);}
+function line(label,items,transform=x=>x){const r=node('div',undefined,'draftline'),right=node('div');const values=transform([...new Set(items.map(e=>normalized(e.value)))]);right.append(node('div',values.join(' | ')||'NOT CAPTURED',values.length!==1?'warn':''));if(label==='PART NUMBER'){for(const v of values){if(Object.prototype.hasOwnProperty.call(catalog,v))right.append(node('div','LOCAL CATALOG: '+catalog[v]+' — VERIFY TARGET','muted'));}}evidence(right,items);r.append(node('strong',label),right);panel.append(r);}
 section('PART INFORMATION');
 line('PART NUMBER',nonempty.filter(e=>e.kind==='part'));line('NOMENCLATURE',nonempty.filter(e=>e.kind==='nomenclature'));
 for(const opt of $('scope').options){const group=opt.value;const a=nonempty.filter(e=>e.group===group);section('DRAWING / PL '+group+($('scope').value===group?' — ACTIVE':''));
@@ -209,7 +243,7 @@ line('PL / SHT / REV',a.filter(e=>e.kind==='pl'));
 line('EFFECTIVITY',a.filter(e=>e.kind==='effectivity'));
 const ids=[...new Set(a.filter(e=>e.kind==='flag_id').map(e=>flagId(e.value)).filter(Boolean))].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
 for(const id of ids){const refs=a.filter(e=>e.kind==='flag_id'&&flagId(e.value)===id), defs=a.filter(e=>e.kind==='flag_definition'&&flagId(e.flag)===id), unique=[...new Set(defs.map(e=>e.value.trim()))];const row=node('div',undefined,'flagrow');row.append(node('strong','FL'+id+' — '+(!defs.length?'DEFINITION NEEDED':unique.length>1?'CONFLICTING DEFINITIONS':'CANDIDATE — VERIFY ASSOCIATION'),!defs.length||unique.length>1?'warn':''));for(const v of unique)row.append(node('p',v));evidence(row,[...refs,...defs]);panel.append(row);}
-for(const e of a.filter(e=>e.kind==='flag_definition'&&!ids.includes(flagId(e.flag))||e.kind==='flag_id'&&!flagId(e.value))){const row=node('div','Unmatched · '+(e.flag?'FL '+e.flag+' · ':'')+e.value.slice(0,90),'warn flagrow');evidence(row,[e]);panel.append(row);}
+for(const e of a.filter(e=>e.kind==='flag_definition'&&!ids.includes(flagId(e.flag))||e.kind==='flag_id'&&!flagId(e.value))){const row=node('div','Unmatched · '+(e.flag?'FL '+e.flag+' · ':'')+e.value,'warn flagrow');evidence(row,[e]);panel.append(row);}
 line('OTHER TEXT',a.filter(e=>['general','area'].includes(e.kind)));
 }
 section('3-POINT LOCATION');panel.append(node('div','IVT INPUT REQUIRED — NOT EXTRACTED','warn'));
@@ -233,11 +267,12 @@ $('manual').onclick=()=>{startClock();addEntry({kind:kind.value,label:kind.selec
 read.onclick=async()=>{if(!rect||busy||active<0)return;const current=generation,source=active,selected=kind.value,label=kind.selectedOptions[0].textContent,selection={...rect},group=scoped(selected)?$('scope').value:'';startClock();reads++;const crop=document.createElement('canvas');crop.width=selection.w;crop.height=selection.h;crop.getContext('2d').drawImage(captures[source],selection.x,selection.y,selection.w,selection.h,0,0,selection.w,selection.h);busy=true;ready();status.textContent='Reading selected region…';try{const png=await new Promise(resolve=>crop.toBlob(resolve,'image/png'));if(!png)throw Error('Could not create crop.');const response=await fetch('/ocr',{method:'POST',headers:{'Content-Type':'image/png','X-Capture-Token':token,'X-Capture-Kind':selected},body:png});const data=await response.json();if(!response.ok)throw Error(data.error||'OCR failed');if(generation!==current)return;
 if((selected==='area'||selected==='flag_definition')&&data.text.trim()&&!review.open&&
    (selected==='area'||candidates(data.text).filter(r=>r.id).length>1)){
-  preview(data.text,group,{source,rect:selection,img:crop.toDataURL()});
-  status.textContent='Review the suggested rows.';return;
+  routeCapture(data.text,group,{source,rect:selection,img:crop.toDataURL()});
+  return;
 }
 addEntry({kind:selected,label,value:data.text,source,rect:selection,img:crop.toDataURL(),group,flag:selected==='flag_definition'?definitionId(data.text):'',verified:false});if(active===source)rect=null;refresh();status.textContent=data.text?'Result added. Verify against source.':'No text recognized. Retry or enter manually.';}catch(err){if(current===generation)status.textContent=err.message;}finally{busy=false;ready();}};
 $('reset').onclick=()=>{if((captures.length||entries.length)&&!confirm('Clear the current research session?'))return;generation++;captures.forEach(x=>x.close());captures=[];entries=[];scopeCount=1;$('scope').replaceChildren(new Option('REFERENCE 1','1'));started=null;reads=0;pasteCount=0;active=-1;rect=null;start=null;results.replaceChildren();renderList();refresh();canvas.width=1;canvas.height=1;ready();renderDraft();status.textContent='Session cleared.';};
+$('catalogStatus').textContent=Object.keys(catalog).length+' LOCAL PART IDENTIFIERS LOADED · '+(Object.keys(catalog).length?'CATALOG MATCHES ARE CANDIDATES':'OPTIONAL SNAPSHOT NOT LOADED');
 renderDraft();
 
 </script></body></html>

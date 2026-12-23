@@ -25,7 +25,7 @@ const document={getElementById:id=>controls[id],createElement:()=>new Control(),
   createTextNode:s=>s,addEventListener(){}};
 const context=vm.createContext({document,window:new Control(),setInterval(){}});
 const run=code=>vm.runInContext(code,context);
-run(html.split('<script>')[1].split('</script>')[0]);
+run(html.split('<script>')[1].split('</script>')[0].replace('__CAPTURE_CATALOG__',JSON.stringify({'TEST-123':'SAMPLE ITEM'})));
 const preview=(text,group='1')=>context.preview(text,group);
 const selected=()=>controls.suggestions.children.filter(c=>c.children[0].children[0].checked).length;
 preview('15,16,17A');
@@ -52,3 +52,13 @@ controls.applyRows.onclick();
 assert.equal(run("entries.slice(-3).map(e=>e.kind).join()"),'part,drawing,nomenclature');
 assert.equal(run('entries.some(e=>e.verified)'),false);
 console.log('Paste and draft checks passed');
+
+run("routeCapture('FL 31, FL 32','1')");
+assert.equal(run("entries.filter(e=>e.kind==='flag_id'&&['FL 31','31','FL 32','32'].includes(e.value)).length"),2);
+run("routeCapture('FL 31 SAMPLE ONLY\\nFL 32 OTHER SAMPLE','1')");
+assert.equal(run("entries.filter(e=>e.kind==='flag_definition'&&['31','32'].includes(e.flag)).length"),2);
+run("routeCapture('IDENTIFIER TEST-123 IN VIEW','1')");
+assert.equal(run("catalogMatches('IDENTIFIER TEST-123 IN VIEW').join()"),'TEST-123');
+assert.equal(run("catalogMatches('TEST-1234').length"),0);
+assert.equal(run('entries.some(e=>e.verified)'),false);
+console.log('Automatic draft checks passed');

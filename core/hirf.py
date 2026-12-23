@@ -3,7 +3,7 @@ import hashlib
 import re
 from io import BytesIO
 from django.db import transaction
-from .models import Connector, ConnectorRequirement, HIRFReference
+from .models import Connector, HIRFReference
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_PAGES = 500
@@ -80,17 +80,27 @@ def contents_entries(identifier, pages, candidates):
 
 
 def identifier_variants(identifier):
-    """Search the exact ID and its single optional zero after D, never a prefix."""
+    """Search exact D/DM aliases, including the existing optional leading zero."""
     identifier = identifier.strip().upper()
-    match = re.fullmatch(r"D(0?)([1-9][0-9]*[A-Z]*)", identifier)
+    match = re.fullmatch(r"(DM?)([0-9]+[A-Z]*)", identifier)
     if not match:
         return (identifier,)
-    alternate = "D" + ("" if match.group(1) else "0") + match.group(2)
-    return (identifier, alternate)
+    prefix, suffix = match.groups()
+    other = "DM" if prefix == "D" else "D"
+    variants = [identifier]
+    # Preserve the existing single-zero rule; never strip multiple zeros.
+    zero = re.fullmatch(r"(0?)([1-9][0-9]*[A-Z]*)", suffix)
+    if zero:
+        alternate = ("" if zero.group(1) else "0") + zero.group(2)
+        variants.append(prefix + alternate)
+    variants.append(other + suffix)
+    if zero:
+        variants.append(other + alternate)
+    return tuple(variants)
 
 
 def lookup_identifier(identifier, pages, index):
-    """Combine both exact searches; deduplicate sections within a document."""
+    """Combine exact alias searches; deduplicate sections within a document."""
     matches = set()
     entries = {}
     for variant in identifier_variants(identifier):
@@ -106,6 +116,16 @@ def lookup_identifier(identifier, pages, index):
                 existing["matched_identifiers"].append(variant)
     return sorted(matches), sorted(entries.values(),
                                    key=lambda entry: tuple(map(int, entry["section"].split("."))))
+
+
+def prefix_ambiguity(entries):
+    """Distinct D and DM section sets require review, not an assumed equivalence."""
+    sections = {"D": set(), "DM": set()}
+    for entry in entries:
+        for identifier in entry["matched_identifiers"]:
+            prefix = "DM" if identifier.startswith("DM") else "D"
+            sections[prefix].add(entry["section"])
+    return bool(sections["D"] and sections["DM"] and sections["D"] != sections["DM"])
 
 
 def reference_indexes():
@@ -125,7 +145,7 @@ def cross_reference_matches(identifier, assigned, references):
         results[category] = {
             "state": "matched" if entries else ("unresolved" if matches else "no_match"),
             "drawing": ref.drawing, "sheet": ref.sheet, "revision": ref.revision,
-            "digest": ref.digest, "entries": entries,
+            "digest": ref.digest, "entries": entries, "prefix_ambiguity": prefix_ambiguity(entries),
         }
     return results
 
@@ -152,7 +172,7 @@ def sync_hirf(connector, reference=None, index=None, references=None):
             status = "found"
             note = "\n".join(entry["section"] for entry in entries)
             if not any(req.automatic for req in current):
-                ConnectorRequirement.objects.create(connector=connector, requirement_type="HIRF", note=note, automatic=True)
+                connector.requirements.create(requirement_type="HIRF", note=note, automatic=True)
             else:
                 connector.requirements.filter(requirement_type="HIRF", automatic=True).update(note=note)
         elif current and (previous in ("found", "review") or any(r.automatic for r in current)):
@@ -168,9 +188,13 @@ def sync_hirf(connector, reference=None, index=None, references=None):
         evidence["review_reason"] = ("both_documents" if results[connector.coordinate_system]["state"] == "matched"
                                      else "classification_mismatch")
         status = "review"
+    elif any(prefix_ambiguity(result["entries"]) for result in results.values()):
+        evidence["review_reason"] = "prefix_ambiguity"
+        status = "review"
     elif status != "review" and any(result["state"] in ("unavailable", "unresolved") for result in results.values()):
         status = "incomplete"
-    Connector.objects.filter(pk=connector.pk).update(hirf_status=status, hirf_evidence=evidence)
+    type(connector).objects.using(connector._state.db).filter(pk=connector.pk).update(
+        hirf_status=status, hirf_evidence=evidence)
     connector.hirf_status, connector.hirf_evidence = status, evidence
     return status
 
@@ -200,3 +224,4 @@ def refresh_saved_references():
         reference.pages = extract_text(bytes(reference.pdf_data))
         reference.save(update_fields=["pages"])
     return refresh_connector_requirements()
+

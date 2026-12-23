@@ -140,6 +140,7 @@
       const status = document.createElement("div");
       if (matched.length === 2) status.textContent = "Match in both references — administrator review required.";
       else if (assigned && matched.length && matched[0][0] !== assigned) status.textContent = "Match in the opposite reference — administrator review required.";
+      else if (matched.some(([, ref]) => ref.prefix_ambiguity)) status.textContent = "D and DM aliases match different sections — administrator review required.";
       else if (incomplete) status.textContent = "Reference check incomplete or unresolved.";
       else if (!matched.length) status.textContent = "No matching reference entry found.";
       else if (!assigned) status.textContent = "Select Boom or Airplane to check the assigned category.";

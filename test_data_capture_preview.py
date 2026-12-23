@@ -34,6 +34,7 @@ class CaptureTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("tesseract"), "Local Tesseract not installed")
     def test_flag_number(self):
+        self.assertEqual(extract_text(example("19A"), "flag_id", shutil.which("tesseract")), "19A")
         self.assertEqual(extract_text(example("19"), "flag_id", shutil.which("tesseract")), "19")
 
 

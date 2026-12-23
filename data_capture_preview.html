@@ -2,14 +2,29 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Removal Manager | Data Capture Preview</title>
 <style>
 [hidden]{display:none!important}:root{font:15px system-ui,sans-serif;color:#172d40;background:#e9eef3}*{box-sizing:border-box}body{margin:0}header{background:#152e47;color:white;padding:20px 28px;display:flex;justify-content:space-between;align-items:center}h1{font-size:24px;margin:0}h2{font-size:18px;margin:0 0 12px}p{line-height:1.5}main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr);gap:18px;padding:20px}section{background:white;border:1px solid #cbd6e0;border-radius:8px;padding:18px;min-width:0}button,select,input{font:inherit;border:1px solid #8195a8;border-radius:5px;background:white;padding:8px;color:inherit}button{cursor:pointer}button.primary{background:#1a5b89;color:white;border:0}button:disabled{opacity:.5;cursor:not-allowed}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}#stage{background:#eef2f6;min-height:160px;display:flex;align-items:center;justify-content:center;overflow:auto;position:relative}canvas{display:block;max-width:100%;height:auto;touch-action:none;cursor:crosshair}.card{border:1px solid #ccd6df;border-radius:6px;padding:12px;margin:10px 0}.card textarea{display:block;width:100%;min-height:75px;font:inherit;padding:8px;margin:8px 0;border:1px solid #bccbd7;border-radius:4px}.card img{max-width:100%;max-height:130px;display:block;border:1px solid #eee;object-fit:contain}.muted{color:#526779;font-size:13px}.warn{color:#924400}#status{min-height:24px}#captureList{display:flex;gap:6px;flex-wrap:wrap}.active{outline:2px solid #1a5b89}@media(max-width:800px){main{grid-template-columns:1fr}}
-body,button,select,input,textarea{text-transform:uppercase}#stage{display:block;max-height:65vh;min-height:180px}#placeholder{display:block;padding:50px;text-align:center}canvas{max-width:none}#draft{background:#f1f5f9;padding:12px;border-radius:6px;overflow-wrap:anywhere}.draftline{padding:6px 0;border-bottom:1px solid #d6dfe8}.card textarea{min-height:100px;resize:vertical}.card input{max-width:100%}.card label{display:block;margin:7px 0}.card img{max-height:200px}.sourcebar{position:sticky;top:0;background:white;z-index:1;padding:4px 0}.ok{color:#17633f}.card .meta{display:flex;gap:6px;flex-wrap:wrap}#results{overflow-wrap:anywhere}main{grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr);align-items:start}main>section:first-child{position:sticky;top:8px}#draft{background:white;padding:0}.record{border:1px solid #cbd6e0;border-radius:6px;padding:10px;margin:8px 0}.record h3{font-size:14px;margin:0 0 8px;color:#1a5b89}.draftline{display:grid;grid-template-columns:145px minmax(0,1fr);gap:8px;align-items:start}.draftline button{font-size:12px;padding:4px 7px;margin:4px 4px 0 0}.card summary{cursor:pointer;font-weight:600}.card[open] summary{margin-bottom:10px}.card textarea{min-height:55px}.flagrow{padding:8px;border-top:1px solid #d6dfe8}.flagrow p{white-space:pre-wrap;margin:4px 0;font-size:13px}.metric{font-size:12px;color:#526779}.sourcebar{position:static}@media(max-width:800px){main{grid-template-columns:1fr}main>section:first-child{position:static}}</style></head><body>
+body,button,select,input,textarea{text-transform:uppercase}#stage{display:block;max-height:65vh;min-height:180px}#placeholder{display:block;padding:50px;text-align:center}canvas{max-width:none}#draft{background:#f1f5f9;padding:12px;border-radius:6px;overflow-wrap:anywhere}.draftline{padding:6px 0;border-bottom:1px solid #d6dfe8}.card textarea{min-height:100px;resize:vertical}.card input{max-width:100%}.card label{display:block;margin:7px 0}.card img{max-height:200px}.sourcebar{position:sticky;top:0;background:white;z-index:1;padding:4px 0}.ok{color:#17633f}.card .meta{display:flex;gap:6px;flex-wrap:wrap}#results{overflow-wrap:anywhere}main{grid-template-columns:minmax(0,1.15fr) minmax(360px,1fr);align-items:start}main>section:first-child{position:sticky;top:8px}#draft{background:white;padding:0}.record{border:1px solid #cbd6e0;border-radius:6px;padding:10px;margin:8px 0}.record h3{font-size:14px;margin:0 0 8px;color:#1a5b89}.draftline{display:grid;grid-template-columns:145px minmax(0,1fr);gap:8px;align-items:start}.draftline button{font-size:12px;padding:4px 7px;margin:4px 4px 0 0}.card summary{cursor:pointer;font-weight:600}.card[open] summary{margin-bottom:10px}.card textarea{min-height:55px}.flagrow{padding:8px;border-top:1px solid #d6dfe8}.flagrow p{white-space:pre-wrap;margin:4px 0;font-size:13px}.metric{font-size:12px;color:#526779}.sourcebar{position:static}@media(max-width:800px){main{grid-template-columns:1fr}main>section:first-child{position:static}}dialog{width:min(800px,94vw);color:inherit;border:0;border-radius:10px;padding:20px;box-shadow:0 15px 60px #10284040}dialog::backdrop{background:#10284088}
+#suggestions{max-height:53vh;overflow:auto}.suggestion{border-left:4px solid #cad4de;background:#f4f7fa;padding:6px 12px 10px;margin:8px 0}.picked{border-color:#177568;background:#eef9f6}
+.suggestion textarea,pre,.card textarea,.flagrow p{white-space:pre-wrap;overflow-wrap:anywhere;text-transform:none}
+.suggestion textarea{width:100%;font:14px system-ui;padding:6px;border:1px solid #b9cbd6;border-radius:4px}
+.suggestion input[type=checkbox]{width:19px;height:19px;accent-color:#177568}
+pre{max-height:180px;overflow:auto;background:#f2f5f8;padding:8px}summary{cursor:pointer}
+#pasteZone{background:#edf6ff;border:1px dashed #3974a3;padding:12px;border-radius:6px;cursor:text}
+#pasteZone:focus{outline:2px solid #3974a3}#stage{max-height:48vh}
+</style></head><body>
 <header><div><h1>Data Capture</h1><small>Removal Manager / local research workspace</small></div><strong>EXPERIMENTAL</strong></header>
-<main><section><h2>Source snippets</h2><p>Use Windows + Shift + S, then paste here (Ctrl + V). Select what to read, then drag a box around the information. Repeat for any additional drawing or PL snippets.</p>
-<div class="toolbar"><label>ACTIVE DRAWING / PL <select id="scope"><option value="1">REFERENCE 1</option></select></label><button id="newScope">+ ANOTHER DRAWING / PL</button></div><p class="muted">CAPTURES GO INTO THE ACTIVE REFERENCE AUTOMATICALLY. SWITCH REFERENCES WHEN WORKING FROM A DIFFERENT DRAWING / PL PAIR. VERIFY THE ASSOCIATION.</p><div class="toolbar"><label>Capture type <select id="kind"><option value="part">Part number</option><option value="nomenclature">Nomenclature</option><option value="drawing">Drawing information</option><option value="flag_id">Flag note ID</option><option value="flag_definition">Flag note definition</option><option value="effectivity">Effectivity</option><option value="general">General text</option><option value="pl">PL reference</option><option value="area">Area text (unassigned)</option></select></label><button id="read" class="primary" disabled>Read selection</button><button id="reset" type="button">Clear session</button></div>
+<main><section><h2>Source capture</h2><div tabindex="0" id="pasteZone"><strong>Ctrl + V · Paste PL text or a snippet</strong><br><small>Copy several FL rows at once. For images, drag a box to read.</small></div>
+<div class="toolbar"><label>ACTIVE DRAWING / PL <select id="scope"><option value="1">REFERENCE 1</option></select></label><button id="newScope">+ ANOTHER DRAWING / PL</button></div><p class="muted">CAPTURES GO INTO THE ACTIVE REFERENCE AUTOMATICALLY. SWITCH REFERENCES WHEN WORKING FROM A DIFFERENT DRAWING / PL PAIR. VERIFY THE ASSOCIATION.</p><div class="toolbar"><label>Capture type <select id="kind"><option value="part">Part number</option><option value="nomenclature">Nomenclature</option><option value="drawing">Drawing information</option><option value="flag_id">Flag note ID</option><option value="flag_definition">Flag note definition</option><option value="effectivity">Effectivity</option><option value="general">General text</option><option value="pl">PL reference</option><option value="area">Scan area for suggestions</option></select></label><button id="read" class="primary" disabled>Read selection</button><button id="reset" type="button">Clear session</button></div>
 <div class="toolbar"><label><input type="checkbox" id="auto" checked> Auto-read selection</label><label>Zoom <select id="zoom"><option value="fit">Fit</option><option value="1">100%</option><option value="1.5">150%</option><option value="2">200%</option><option value="3">300%</option></select></label><button id="manual">Add manual result</button></div><p class="muted">Keys 1–9 select capture types when not editing. Use scrollbars to pan. Choose the active drawing / PL once, then capture its information in any order.</p><div id="captureList"></div><div id="stage"><span id="placeholder">Paste your first snippet.</span><canvas id="canvas" hidden></canvas></div>
 <p id="status" role="status" class="muted"></p><p class="muted">Images stay in this window and only selected image crops go to the local OCR process. Nothing is stored in the database. This preview does not determine applicability.</p></section>
 <section><h2>Live part record — draft</h2><div id="metrics" class="metric"></div><div id="draft" aria-live="polite"></div><h2 style="margin-top:20px">Extracted information &amp; evidence</h2><p class="muted">Compare each result with its source. Correct OCR errors manually. Conflicting values remain separate. Open any result to correct it, change its drawing / PL association or review its evidence. Flag associations are candidates only.</p><div id="results"></div><p class="warn">Research aid only — verify all information against current approved engineering.</p></section></main>
-<script>
+<dialog id="batch" aria-labelledby="batchTitle">
+<h2 id="batchTitle"></h2>
+<p class="muted">Check the selected rows against the source. Only definitions matching existing callouts start selected. Review any trailing PL revision marks.</p>
+<details><summary>Original text</summary><pre id="original"></pre></details>
+<div class="toolbar"><button id="allRows">Select all</button><button id="noneRows">Select none</button></div>
+<div id="suggestions"></div><div id="batchError" role="alert" class="warn"></div>
+<div class="toolbar"><button class="primary" id="applyRows">Add selected to draft</button><button id="cancelRows">Cancel</button></div>
+</dialog><script>
 
 'use strict';
 const $=id=>document.getElementById(id), token='__CAPTURE_TOKEN__', canvas=$('canvas'), ctx=canvas.getContext('2d'), kind=$('kind'), status=$('status'), read=$('read'), placeholder=$('placeholder'), list=$('captureList'), results=$('results');
@@ -23,21 +38,160 @@ function selectCapture(i){active=i;rect=null;start=null;renderList();refresh();r
 function renderList(){list.replaceChildren();captures.forEach((_,i)=>{const b=node('button','Snippet '+(i+1),i===active?'active':'');b.onclick=()=>selectCapture(i);list.append(b);});}
 $('zoom').onchange=refresh;window.addEventListener('resize',refresh);
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.target.closest('input,textarea,select,[contenteditable]'))return;const i=Number(e.key)-1;if(/^[1-9]$/.test(e.key)&&i<kind.options.length){kind.selectedIndex=i;refresh();e.preventDefault();}});
-document.addEventListener('paste',async e=>{const item=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/'));if(!item)return;e.preventDefault();const file=item.getAsFile(), current=generation;if(!file)return;try{const bitmap=await createImageBitmap(file);if(current!==generation){bitmap.close();return;}if(bitmap.width*bitmap.height>12000000){bitmap.close();throw Error('Snippet exceeds 12 megapixels.');}startClock();captures.push(bitmap);selectCapture(captures.length-1);status.textContent='Snippet '+captures.length+' added. Draw a selection.';}catch(err){status.textContent=err.message;}});
+document.addEventListener('paste',async e=>{
+if(review.open)return;
+const text=e.clipboardData?.getData('text/plain');
+if(text?.trim()){
+  if(e.target.closest('textarea,input,[contenteditable]'))return;
+  e.preventDefault();preview(text,$('scope').value);return;
+}
+const item=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith('image/'));if(!item)return;e.preventDefault();const file=item.getAsFile(), current=generation;if(!file)return;try{const bitmap=await createImageBitmap(file);if(current!==generation){bitmap.close();return;}if(bitmap.width*bitmap.height>12000000){bitmap.close();throw Error('Snippet exceeds 12 megapixels.');}startClock();captures.push(bitmap);selectCapture(captures.length-1);status.textContent='Snippet '+captures.length+' added. Draw a selection.';}catch(err){status.textContent=err.message;}});
 function pt(e){const b=canvas.getBoundingClientRect();return{x:Math.max(0,Math.min(canvas.width,(e.clientX-b.left)*canvas.width/b.width)),y:Math.max(0,Math.min(canvas.height,(e.clientY-b.top)*canvas.height/b.height))};}
 function update(e){if(!start)return;const p=pt(e);rect={x:Math.floor(Math.min(start.x,p.x)),y:Math.floor(Math.min(start.y,p.y)),w:Math.floor(Math.abs(start.x-p.x)),h:Math.floor(Math.abs(start.y-p.y))};refresh();}
 canvas.addEventListener('pointerdown',e=>{if(active<0||busy||e.button!==0)return;canvas.setPointerCapture(e.pointerId);start=pt(e);rect=null;ready();});
 canvas.addEventListener('pointermove',update);
 canvas.addEventListener('pointerup',e=>{if(!start)return;update(e);start=null;ready();if($('auto').checked&&!read.disabled)read.click();});
 canvas.addEventListener('pointercancel',()=>{start=null;rect=null;ready();refresh();});
+// Keep the source separate from the editable, drawing-specific suggestions.
+const marker=/^[ \t]*(?:FLAG(?:[ \t]+NOTE)?|FL)[ \t]*[-:#]?[ \t]*(\d+[A-Z]?)(?=$|[ \t:.)-])/i;
+function categories(text){
+  return [['BOND',/\b(?:bond(?:ed|ing)?|resistance|milliohms?)\b/i],
+          ['SEAL',/\bseal(?:ed|ing|ants?)?\b/i],
+          ['TORQUE',/\btorqu(?:e[ds]?|ing)\b/i]]
+    .filter(([,pattern])=>pattern.test(text)).map(([name])=>name);
+}
+function candidates(raw){
+  const lines=raw.replace(/\r\n?/g,'\n').split('\n');
+  const out=[];
+  let pending=null;
+  function flush(){
+    if(!pending)return;
+    const value=pending.lines.join('\n').trim();
+    if(value){
+      const id=pending.id;
+      const type=id?(flagId(value)?'flag_id':'flag_definition'):'general';
+      out.push({type,value,id});
+    }
+    pending=null;
+  }
+  for(const line of lines){
+    const m=line.match(marker);
+    if(m){
+      flush();
+      pending={id:m[1].toUpperCase(),lines:[line]};
+      continue;
+    }
+    if(pending?.id){pending.lines.push(line);continue;}
+    if(!line.trim())continue;
+    const ids=line.replace(/^\s*FLAG\s+NOTES?\s*:\s*/i,'').split(/[,;]+/).map(flagId);
+    if(ids.length>1&&ids.every(Boolean)){
+      flush();
+      for(const id of ids)out.push({type:'flag_id',value:id,id});
+      continue;
+    }
+    const label=line.match(/^\s*(P\/?N|PART\s*(?:NO\.?|NUMBER)|NOMENCLATURE|DESCRIPTION|DWG|DRAWING|PL|PARTS LIST|EFFECTIVITY)\s*(?:[:#=]\s*|\s+)(.+)$/i);
+    if(label){
+      flush();
+      const key=label[1].toUpperCase();
+      const type=/^(PL|PARTS LIST)$/.test(key)?'pl':key.startsWith('P')?'part':/^(N|DES)/.test(key)?'nomenclature':key.startsWith('E')?'effectivity':'drawing';
+      out.push({type,value:label[2].trim()});
+    }else if(/\b(?:SHT|SHEET)\b/i.test(line)&&/\bREV(?:ISION)?\b/i.test(line)){
+      flush();out.push({type:'drawing',value:line.trim()});
+    }else if(flagId(line)){
+      flush();out.push({type:'flag_id',value:line.trim(),id:flagId(line),uncertain:true});
+    }else if(/^(?=.*\d)[A-Z0-9]{3,}(?:-[A-Z0-9]+)+$/i.test(line.trim())){
+      flush();out.push({type:'part',value:line.trim(),uncertain:true});
+    }else{
+      pending??={lines:[]};
+      pending.lines.push(line);
+    }
+  }
+  flush();
+  return out;
+}
+const review=$('batch');
+let pasteCount=0;
+function preview(raw,scope,photo=null){
+  startClock();
+  const rows=candidates(raw);
+  if(!rows.length)return;
+  const container=$('suggestions');
+  container.replaceChildren();
+  $('original').textContent=raw;
+  $('batchTitle').textContent='Review '+rows.length+' suggestions · Drawing / PL '+scope;
+  const known=new Set(entries.filter(e=>e.group===scope&&e.kind==='flag_id').map(e=>flagId(e.value)).filter(Boolean));
+  const fields=rows.map(row=>{
+    const wrap=node('div',undefined,'suggestion');
+    const toolbar=node('div',undefined,'toolbar');
+    const choose=node('input');choose.type='checkbox';choose.setAttribute('aria-label','Include '+row.value.slice(0,30));
+    const type=kind.cloneNode(true);type.removeAttribute('id');type.value=row.type;type.setAttribute('aria-label','Suggested field');
+    const id=node('input');id.value=row.id||'';id.placeholder='FLAG ID';id.size=8;id.setAttribute('aria-label','Definition ID');
+    const hint=node('span','','muted');
+    const value=node('textarea');value.rows=Math.min(7,Math.max(2,row.value.split('\n').length));value.value=row.value;value.setAttribute('aria-label','Draft text');
+    const detail=node('div','','muted');
+    toolbar.append(choose,type,id,hint);
+    wrap.append(toolbar,value,detail);container.append(wrap);
+    function build(){
+      return {kind:type.value,label:type.selectedOptions[0].textContent,value:value.value.trim(),
+        group:scoped(type.value)?scope:'',flag:type.value==='flag_definition'?id.value.trim():'',verified:false};
+    }
+    function update(initial=false){
+      const e=build(),def=e.kind==='flag_definition',key=flagId(e.flag);
+      id.hidden=!def;
+      const existing=entries.filter(x=>x.kind===e.kind&&x.group===e.group&&flagId(x.flag)===key);
+      const duplicate=existing.some(x=>x.value.trim()===e.value);
+      const match=def&&key&&known.has(key);
+      if(initial)choose.checked=!duplicate&&!row.uncertain&&e.kind!=='general'&&(!def||!!match);
+      hint.textContent=duplicate?'Already captured':def?(match?'Candidate match · FL'+key:'No matching callout'):row.uncertain?'Check identifier':'';
+      const tags=def?categories(e.value):[];
+      detail.textContent=tags.length?'Possible categories · '+tags.join(' / '):'';
+      wrap.classList.toggle('picked',choose.checked);
+    }
+    let lastId=row.id||'';
+    type.onchange=id.oninput=choose.onchange=()=>update();
+    value.oninput=()=>{
+      const next=value.value.match(marker)?.[1]?.toUpperCase()||'';
+      if(type.value==='flag_definition'&&id.value===lastId)id.value=next;
+      lastId=next;
+      update();
+    };
+    update(true);
+    return {choose,build,update};
+  });
+  $('allRows').onclick=()=>fields.forEach(f=>{f.choose.checked=true;f.update();});
+  $('noneRows').onclick=()=>fields.forEach(f=>{f.choose.checked=false;f.update();});
+  $('applyRows').onclick=()=>{
+    const picked=fields.filter(f=>f.choose.checked).map(f=>f.build());
+    if(!picked.length||picked.some(e=>!e.value)){
+      $('batchError').textContent='Select at least one row and fill any empty selections.';return;
+    }
+    const number=photo?0:++pasteCount;
+    let added=0;
+    for(const e of picked){
+      if(entries.some(x=>x.kind===e.kind&&x.group===e.group&&x.value.trim()===e.value&&flagId(x.flag)===flagId(e.flag)))continue;
+      addEntry({...e,source:-1,...photo,raw,number},true);added++;
+    }
+    refresh();renderDraft();review.close();
+    status.textContent=added+' added to draft · '+(picked.length-added)+' exact duplicates skipped';
+  };
+  $('batchError').textContent='';
+  review.showModal();
+}
+review.onclose=()=>{
+  $('suggestions').replaceChildren();$('original').textContent='';
+  $('applyRows').onclick=$('allRows').onclick=$('noneRows').onclick=null;
+};
+$('cancelRows').onclick=()=>review.close();
+function sourceName(e){return e.number?'Paste '+e.number:e.source<0?'Manual':'Snippet '+(e.source+1);}
+
 function normalized(s){return s.trim().toUpperCase();}
 const scoped=k=>['drawing','pl','effectivity','flag_id','flag_definition','general','area'].includes(k);
-function flagId(s){const m=normalized(s).match(/^(?:FL(?:AG)?\s*[-:]?\s*)?(\d+[A-Z]?)$/);return m?m[1]:'';}
-function definitionId(s){const m=normalized(s).match(/^(?:FL(?:AG)?\s*[-:]?\s*)?(\d+[A-Z]?)(?:\s*[:.)-]\s*|\s+)(?=[A-Z])/);return m?m[1]:'';}
+function flagId(s){const m=normalized(s).match(/^(?:FL(?:AG(?:\s+NOTE)?)?\s*[-:]?\s*)?(\d+[A-Z]?)$/);return m?m[1]:'';}
+function definitionId(s){const m=normalized(s).match(/^(?:FL(?:AG(?:\s+NOTE)?)?\s*[-:]?\s*)?(\d+[A-Z]?)(?:\s*[:.)-]\s*|\s+)(?=[A-Z])/);return m?m[1]:'';}
 function drawingKey(s){const m=normalized(s).match(/^([A-Z0-9][A-Z0-9-]*)(?:\s*-?\s*SHT\s*:\s*([A-Z0-9]+)\s*-?\s*REV\s*:\s*([A-Z0-9-]+))?$/);return m?{base:m[1],full:!!m[2]}:null;}
 function displayedDrawings(values){return values.filter(v=>{const k=drawingKey(v);return !k||k.full||!values.some(w=>{const q=drawingKey(w);return q&&q.full&&q.base===k.base;});});}
 function startClock(){if(started===null)started=Date.now();}
-function metrics(){ $('metrics').textContent=(started===null?'READY':Math.floor((Date.now()-started)/1000)+' SEC ELAPSED')+' | '+captures.length+' SNIPPETS | '+reads+' OCR READS | '+entries.filter(e=>e.verified&&e.value.trim()).length+'/'+entries.length+' REVIEWED';}
+function metrics(){ $('metrics').textContent=(started===null?'READY':Math.floor((Date.now()-started)/1000)+' SEC ELAPSED')+' | '+captures.length+' SNIPPETS | '+pasteCount+' PASTES | '+reads+' OCR READS | '+entries.filter(e=>e.verified&&e.value.trim()).length+'/'+entries.length+' REVIEWED';}
 setInterval(metrics,1000);
 $('newScope').onclick=()=>{const n=String(++scopeCount);const opt=node('option','REFERENCE '+n);opt.value=n;$('scope').append(opt);for(const e of entries){const sel=e.card?.querySelector('select');if(sel)sel.append(opt.cloneNode(true));}$('scope').value=n;renderDraft();};
 function openEvidence(e){if(!e.card)return;e.card.open=true;e.card.scrollIntoView({block:'nearest'});}
@@ -45,7 +199,7 @@ function openEvidence(e){if(!e.card)return;e.card.open=true;e.card.scrollIntoVie
 function renderDraft(){const d=$('draft');d.replaceChildren();const nonempty=entries.filter(e=>e.value.trim());
 let panel;
 function section(title){panel=node('div',undefined,'record');panel.append(node('h3',title));d.append(panel);}
-function evidence(parent,items){for(const e of items){const btn=node('button',(e.verified?'REVIEWED':'REVIEW')+' '+(e.source<0?'MANUAL':'S'+(e.source+1)));btn.onclick=()=>openEvidence(e);parent.append(btn);}}
+function evidence(parent,items){for(const e of items){const btn=node('button',(e.verified?'REVIEWED':'REVIEW')+' '+sourceName(e));btn.onclick=()=>openEvidence(e);parent.append(btn);}}
 function line(label,items,transform=x=>x){const r=node('div',undefined,'draftline'),right=node('div');const values=transform([...new Set(items.map(e=>normalized(e.value)))]);right.append(node('div',values.join(' | ')||'NOT CAPTURED',values.length!==1?'warn':''));evidence(right,items);r.append(node('strong',label),right);panel.append(r);}
 section('PART INFORMATION');
 line('PART NUMBER',nonempty.filter(e=>e.kind==='part'));line('NOMENCLATURE',nonempty.filter(e=>e.kind==='nomenclature'));
@@ -54,25 +208,36 @@ line('DRAWING / SHT / REV',a.filter(e=>e.kind==='drawing'),displayedDrawings);
 line('PL / SHT / REV',a.filter(e=>e.kind==='pl'));
 line('EFFECTIVITY',a.filter(e=>e.kind==='effectivity'));
 const ids=[...new Set(a.filter(e=>e.kind==='flag_id').map(e=>flagId(e.value)).filter(Boolean))].sort((x,y)=>x.localeCompare(y,undefined,{numeric:true}));
-for(const id of ids){const refs=a.filter(e=>e.kind==='flag_id'&&flagId(e.value)===id), defs=a.filter(e=>e.kind==='flag_definition'&&flagId(e.flag)===id), unique=[...new Set(defs.map(e=>normalized(e.value)))];const row=node('div',undefined,'flagrow');row.append(node('strong','FL'+id+' — '+(!defs.length?'DEFINITION NEEDED':unique.length>1?'CONFLICTING DEFINITIONS':'CANDIDATE — VERIFY ASSOCIATION'),!defs.length||unique.length>1?'warn':''));for(const v of unique)row.append(node('p',v));evidence(row,[...refs,...defs]);panel.append(row);}
-for(const e of a.filter(e=>e.kind==='flag_definition'&&!ids.includes(flagId(e.flag))||e.kind==='flag_id'&&!flagId(e.value))){const row=node('div','UNMATCHED FLAG EVIDENCE','warn flagrow');evidence(row,[e]);panel.append(row);}
+for(const id of ids){const refs=a.filter(e=>e.kind==='flag_id'&&flagId(e.value)===id), defs=a.filter(e=>e.kind==='flag_definition'&&flagId(e.flag)===id), unique=[...new Set(defs.map(e=>e.value.trim()))];const row=node('div',undefined,'flagrow');row.append(node('strong','FL'+id+' — '+(!defs.length?'DEFINITION NEEDED':unique.length>1?'CONFLICTING DEFINITIONS':'CANDIDATE — VERIFY ASSOCIATION'),!defs.length||unique.length>1?'warn':''));for(const v of unique)row.append(node('p',v));evidence(row,[...refs,...defs]);panel.append(row);}
+for(const e of a.filter(e=>e.kind==='flag_definition'&&!ids.includes(flagId(e.flag))||e.kind==='flag_id'&&!flagId(e.value))){const row=node('div','Unmatched · '+(e.flag?'FL '+e.flag+' · ':'')+e.value.slice(0,90),'warn flagrow');evidence(row,[e]);panel.append(row);}
 line('OTHER TEXT',a.filter(e=>['general','area'].includes(e.kind)));
 }
 section('3-POINT LOCATION');panel.append(node('div','IVT INPUT REQUIRED — NOT EXTRACTED','warn'));
 metrics();}
 $('scope').onchange=renderDraft;
-function addEntry(e){entries.push(e);const card=node('details',undefined,'card'),heading=node('summary',e.label+' • '+(e.source<0?'MANUAL':'SNIPPET '+(e.source+1)));e.card=card;card.append(heading);card.open=!e.value.trim();
+function addEntry(e,defer=false){entries.push(e);const card=node('details',undefined,'card'),heading=node('summary',e.label+' • '+sourceName(e));e.card=card;card.append(heading);card.open=!e.value.trim();
+if(e.raw){const original=node('details');original.append(node('summary',e.number?'Original paste':'Original OCR'),node('pre',e.raw));card.append(original);}
 if(e.img){const img=node('img');img.alt='Selected source region';img.src=e.img;card.append(img);const jump=node('button','View source');jump.onclick=()=>{selectCapture(e.source);rect=e.rect;refresh();ready();canvas.scrollIntoView({block:'nearest'});};card.append(jump);}
 const field=node('textarea');field.value=e.value;field.setAttribute('aria-label',e.label);field.placeholder='Enter or correct extracted text';card.append(field);
 const group=node('select');for(const opt of $('scope').options)group.append(opt.cloneNode(true));group.value=e.group;const gl=node('label','DRAWING / PL ASSOCIATION ');gl.append(group);if(scoped(e.kind))card.append(gl);else group.value='';
 let flag=null;if(e.kind==='flag_definition'){flag=node('input');flag.placeholder='FLAG ID';flag.value=e.flag;const fl=node('label','MATCH TO FLAG ID ');fl.append(flag);card.append(fl);}
 const check=node('input');check.type='checkbox';const cl=node('label');cl.append(check,document.createTextNode(' REVIEWED AGAINST SOURCE (INCLUDING GROUP / FLAG ID)'));card.append(cl);
 function changed(){e.value=field.value;e.group=scoped(e.kind)?group.value:'';e.flag=flag?flag.value:'';e.verified=false;check.checked=false;renderDraft();}
-field.oninput=group.onchange=changed;if(flag)flag.oninput=changed;check.onchange=()=>{e.verified=check.checked;renderDraft();if(e.verified)card.open=false;};
-const remove=node('button','Remove result');remove.onclick=()=>{entries=entries.filter(x=>x!==e);card.remove();refresh();renderDraft();};card.append(remove);results.prepend(card);renderDraft();refresh();}
+field.oninput=()=>{
+  if(flag&&flag.value===definitionId(e.value))flag.value=definitionId(field.value);
+  changed();
+};
+group.onchange=changed;if(flag)flag.oninput=changed;check.onchange=()=>{e.verified=check.checked&&!!e.value.trim();check.checked=e.verified;renderDraft();if(e.verified)card.open=false;};
+const remove=node('button','Remove result');remove.onclick=()=>{entries=entries.filter(x=>x!==e);card.remove();refresh();renderDraft();};card.append(remove);results.prepend(card);if(!defer){renderDraft();refresh();}}
 $('manual').onclick=()=>{startClock();addEntry({kind:kind.value,label:kind.selectedOptions[0].textContent,value:'',source:-1,group:scoped(kind.value)?$('scope').value:'',flag:'',verified:false});};
-read.onclick=async()=>{if(!rect||busy||active<0)return;const current=generation,source=active,selected=kind.value,label=kind.selectedOptions[0].textContent,selection={...rect},group=scoped(selected)?$('scope').value:'';startClock();reads++;const crop=document.createElement('canvas');crop.width=selection.w;crop.height=selection.h;crop.getContext('2d').drawImage(captures[source],selection.x,selection.y,selection.w,selection.h,0,0,selection.w,selection.h);busy=true;ready();status.textContent='Reading selected region…';try{const png=await new Promise(resolve=>crop.toBlob(resolve,'image/png'));if(!png)throw Error('Could not create crop.');const response=await fetch('/ocr',{method:'POST',headers:{'Content-Type':'image/png','X-Capture-Token':token,'X-Capture-Kind':selected},body:png});const data=await response.json();if(!response.ok)throw Error(data.error||'OCR failed');if(generation!==current)return;addEntry({kind:selected,label,value:data.text,source,rect:selection,img:crop.toDataURL(),group,flag:selected==='flag_definition'?definitionId(data.text):'',verified:false});if(active===source)rect=null;refresh();status.textContent=data.text?'Result added. Verify against source.':'No text recognized. Retry or enter manually.';}catch(err){if(current===generation)status.textContent=err.message;}finally{busy=false;ready();}};
-$('reset').onclick=()=>{if((captures.length||entries.length)&&!confirm('Clear the current research session?'))return;generation++;captures.forEach(x=>x.close());captures=[];entries=[];scopeCount=1;$('scope').replaceChildren(new Option('REFERENCE 1','1'));started=null;reads=0;active=-1;rect=null;start=null;results.replaceChildren();renderList();refresh();canvas.width=1;canvas.height=1;ready();renderDraft();status.textContent='Session cleared.';};
+read.onclick=async()=>{if(!rect||busy||active<0)return;const current=generation,source=active,selected=kind.value,label=kind.selectedOptions[0].textContent,selection={...rect},group=scoped(selected)?$('scope').value:'';startClock();reads++;const crop=document.createElement('canvas');crop.width=selection.w;crop.height=selection.h;crop.getContext('2d').drawImage(captures[source],selection.x,selection.y,selection.w,selection.h,0,0,selection.w,selection.h);busy=true;ready();status.textContent='Reading selected region…';try{const png=await new Promise(resolve=>crop.toBlob(resolve,'image/png'));if(!png)throw Error('Could not create crop.');const response=await fetch('/ocr',{method:'POST',headers:{'Content-Type':'image/png','X-Capture-Token':token,'X-Capture-Kind':selected},body:png});const data=await response.json();if(!response.ok)throw Error(data.error||'OCR failed');if(generation!==current)return;
+if((selected==='area'||selected==='flag_definition')&&data.text.trim()&&!review.open&&
+   (selected==='area'||candidates(data.text).filter(r=>r.id).length>1)){
+  preview(data.text,group,{source,rect:selection,img:crop.toDataURL()});
+  status.textContent='Review the suggested rows.';return;
+}
+addEntry({kind:selected,label,value:data.text,source,rect:selection,img:crop.toDataURL(),group,flag:selected==='flag_definition'?definitionId(data.text):'',verified:false});if(active===source)rect=null;refresh();status.textContent=data.text?'Result added. Verify against source.':'No text recognized. Retry or enter manually.';}catch(err){if(current===generation)status.textContent=err.message;}finally{busy=false;ready();}};
+$('reset').onclick=()=>{if((captures.length||entries.length)&&!confirm('Clear the current research session?'))return;generation++;captures.forEach(x=>x.close());captures=[];entries=[];scopeCount=1;$('scope').replaceChildren(new Option('REFERENCE 1','1'));started=null;reads=0;pasteCount=0;active=-1;rect=null;start=null;results.replaceChildren();renderList();refresh();canvas.width=1;canvas.height=1;ready();renderDraft();status.textContent='Session cleared.';};
 renderDraft();
 
 </script></body></html>

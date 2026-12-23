@@ -15,12 +15,31 @@ If Tesseract is not on PATH, point to the approved installation, e.g.:
 
     python data_capture_preview.py --tesseract "C:\Program Files\Tesseract-OCR\tesseract.exe"
 
-Open http://127.0.0.1:8765/ on the same computer. Use Windows + Shift + S, paste with Ctrl+V, select a capture type, drag a rectangle, then press Read selection. Repeat with additional snippets. Compare OCR text against each displayed crop and correct manually. Close the page and stop the server with Ctrl+C after testing.
+Open http://127.0.0.1:8765/ on the same computer. Keep the test session separate from the shop app. Use fictional data until local handling and retention are approved.
 
-The preview keeps raw captures and editable recognition results in the browser session. It intentionally does not associate flag references automatically, determine applicability, write to the app database, or implement source retention. Select the entire text of a flag definition, including its number, and capture drawing/PL information separately. Effectivity recognition is text only, not an applicability judgment. Use fictional test captures until screenshot handling and retention have been approved.
+## Quick test
 
-Run synthetic tests from root:
+1. Copy the text `15,16,17A`. Click the blue paste area and press Ctrl+V. Review the callouts and choose **Add selected to draft**.
+2. Copy this whole sample and paste it into the same area.
+
+        FL 12 SAMPLE ONLY
+        FL 15 TEST SEAL
+        CONTINUED TEST TEXT
+        FL 16 TEST TORQUE
+        FL 17A TEST BOND
+
+3. Check that only 15, 16 and 17A start selected. Compare each row with the original. Edit the proposed fields and IDs as needed. Adding suggestions leaves them unreviewed. Open Review in the draft to check each source and association.
+4. Choose **Another drawing / PL** for a different pair. Paste the same definitions. None should start selected until the new reference has matching callouts. If starting from a PL, select the desired definitions manually.
+
+Copy only the relevant rows. A line starting with FL, FLAG or FLAG NOTE and an ID starts a note. Following lines stay with it until another recognized marker. Check for footers, revision marks and merged rows. Prefer separate pastes for labeled part information, drawing references and definitions. Unclear identifiers require manual selection. Category hints use keywords and cannot establish requirements or effectivity.
+
+For images use Windows + Shift + S, paste, choose a capture type and drag a box. Choose **Scan area for suggestions** to try multiple rows or use a specific type for a targeted crop. Compare the result with the source. Use IVT separately for location.
+
+Reloading or clearing the page discards the draft and evidence. Stop the server with Ctrl+C after testing. Never commit real engineering data or database copies.
+
+## Local tests
 
     python -m unittest test_data_capture_preview
+    node test_capture_paste.cjs
 
-Next: evaluate representative authorized snippets; record actual error rates and manual correction burden; then design reviewed fields, drawing/PL provenance, multi-drawing flag matching, effectivity history, and optional locally stored source captures and coordinated backups. Keep the existing application branch and production database unchanged; use a separate local database snapshot for any later integration tests. Do not publish engineering files or real database copies to GitHub.
+Node is optional for testing the client logic with simulated controls. Test clipboard behavior separately in your Windows browser.

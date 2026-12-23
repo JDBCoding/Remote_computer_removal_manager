@@ -14,7 +14,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 MAX_BYTES = 8 * 1024 * 1024
 MAX_PIXELS = 12_000_000
 KINDS = {
-    "part": 7, "nomenclature": 7, "drawing": 6, "flag_id": 8,
+    "part": 8, "nomenclature": 7, "drawing": 6, "flag_id": 7,
     "flag_definition": 6, "effectivity": 6, "general": 6, "pl": 6, "area": 11,
 }
 
@@ -41,8 +41,6 @@ def extract_text(data, kind, executable):
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise ValueError("Invalid image crop.") from exc
     args = [executable, "stdin", "stdout", "-l", "eng", "--psm", str(KINDS[kind])]
-    if kind == "flag_id":
-        args += ["-c", "tessedit_char_whitelist=0123456789"]
     result = subprocess.run(args, input=output.getvalue(), capture_output=True, timeout=30, check=True)
     return result.stdout.decode("utf-8", errors="replace").strip()
 
